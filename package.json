@@ -1,0 +1,39 @@
+{
+  "name": "digital-twin",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "ingest": "tsx supabase/seed/ingest.ts"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.79.0",
+    "@pixi/react": "^8.0.5",
+    "@supabase/supabase-js": "^2.99.2",
+    "dotenv": "^17.3.1",
+    "glob": "^13.0.6",
+    "gray-matter": "^4.0.3",
+    "hume": "^0.15.15",
+    "next": "16.1.7",
+    "openai": "^6.31.0",
+    "pixi.js": "^8.17.1",
+    "react": "19.2.3",
+    "react-dom": "19.2.3",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.1.7",
+    "tailwindcss": "^4",
+    "tsx": "^4.21.0",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.0"
+  }
+}
