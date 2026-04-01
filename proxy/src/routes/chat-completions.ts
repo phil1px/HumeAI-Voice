@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { retrieveContext, formatContext, retrieveUserContext } from "../services/rag.js";
-import { buildSystemPrompt } from "../services/prompt-builder.js";
+import { buildSystemPrompt, UI_ACTIONS_PROMPT } from "../services/prompt-builder.js";
 import { callClaude, parseClaudeJson } from "../services/claude.js";
 import { streamAsOpenAISSE } from "../lib/openai-sse.js";
 import {
@@ -8,41 +8,12 @@ import {
   storeMetadata,
   queueAction,
   getUIState,
+  validateUIAction,
 } from "../services/action-store.js";
-import { buildVoiceActionsPrompt, type VoiceActionsManifest } from "../services/voice-actions.js";
 import { addPendingMemory, getSessionUserId } from "../services/memory-store.js";
 
 const router = Router();
 
-// Cache for voice actions manifest
-let voiceActionsCache: VoiceActionsManifest | null = null;
-let voiceActionsCacheTime = 0;
-const CACHE_TTL = 5 * 60 * 1000; // 5 minutes
-
-async function getVoiceActions(): Promise<VoiceActionsManifest | null> {
-  const now = Date.now();
-  if (voiceActionsCache && now - voiceActionsCacheTime < CACHE_TTL) {
-    return voiceActionsCache;
-  }
-
-  const portfolioUrl = process.env.PORTFOLIO_URL;
-  if (!portfolioUrl) return null;
-
-  try {
-    const response = await fetch(`${portfolioUrl}/voice-actions.json`);
-    if (response.ok) {
-      voiceActionsCache = (await response.json()) as VoiceActionsManifest;
-      voiceActionsCacheTime = now;
-      console.log(
-        `Voice actions refreshed: ${voiceActionsCache.actions.length} actions`
-      );
-      return voiceActionsCache;
-    }
-  } catch (error) {
-    console.error("Failed to fetch voice-actions.json:", (error as Error).message);
-  }
-  return voiceActionsCache; // return stale cache if refresh fails
-}
 
 /**
  * POST /chat/completions
@@ -121,17 +92,11 @@ router.post("/chat/completions", async (req: Request, res: Response) => {
       uiContext = `\n**Current Theme:** ${uiState.theme} mode`;
     }
 
-    // Build voice actions prompt
-    const voiceActions = await getVoiceActions();
-    const voiceActionsPrompt = voiceActions
-      ? buildVoiceActionsPrompt(voiceActions)
-      : "";
-
     // Build system prompt with all context including user memory
     const systemPrompt = buildSystemPrompt(contextText + uiContext, {
       userMemoryContext: userContext.memories,
       userProfileContext: userContext.profile,
-      uiActionsPrompt: voiceActionsPrompt,
+      uiActionsPrompt: UI_ACTIONS_PROMPT,
     });
 
     // Convert OpenAI messages to Claude format (take last 6)
@@ -194,19 +159,24 @@ router.post("/chat/completions", async (req: Request, res: Response) => {
       timestamp: Date.now(),
     });
 
-    // Check for UI action triggers in the reply
-    // (In a more advanced setup, Claude would use tool_use for this.
-    //  For now, we check if the reply mentions triggering an action.)
-    if (voiceActions && parsed.ui_action) {
+    // Validate and queue UI action against strict allowlist
+    if (parsed.ui_action) {
       const actionData = parsed.ui_action as {
         action: string;
         target?: string;
       };
-      queueAction(sessionId, {
-        action: actionData.action,
-        target: actionData.target ?? null,
-        timestamp: Date.now(),
-      });
+      const validated = validateUIAction(
+        actionData.action,
+        actionData.target ?? null
+      );
+      if (validated) {
+        queueAction(sessionId, validated);
+      } else {
+        console.warn(
+          "[chat-completions] Rejected disallowed ui_action:",
+          JSON.stringify(actionData)
+        );
+      }
     }
 
     // Audit log

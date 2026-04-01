@@ -22,6 +22,52 @@ export interface UIAction {
   timestamp: number;
 }
 
+// Strict allowlist of actions Clint OS can trigger
+export const ALLOWED_UI_ACTIONS = new Set([
+  "open_memory_graph",
+  "open_video_sub7",
+  "open_case_study",
+  "open_all_case_studies",
+  "close_window",
+  "open_chat",
+  "close_chat",
+  "end_call",
+]);
+
+export const ALLOWED_CASE_STUDY_SLUGS = new Set([
+  "transient-labs-the-lab",
+  "united-masters-wallet",
+  "united-masters-subscriptions",
+]);
+
+export const ALLOWED_CLOSE_TARGETS = new Set([
+  "memory_graph",
+  "all_case_studies",
+  "all_videos",
+  "all",
+]);
+
+/**
+ * Validate a UI action against the strict allowlist.
+ * Returns the sanitised action if valid, null if it should be dropped.
+ */
+export function validateUIAction(
+  action: string,
+  target: string | null
+): UIAction | null {
+  if (!ALLOWED_UI_ACTIONS.has(action)) return null;
+
+  if (action === "open_case_study") {
+    if (!target || !ALLOWED_CASE_STUDY_SLUGS.has(target)) return null;
+  }
+
+  if (action === "close_window") {
+    if (!target || !ALLOWED_CLOSE_TARGETS.has(target)) return null;
+  }
+
+  return { action, target, timestamp: Date.now() };
+}
+
 export interface UIState {
   theme?: string;
   currentPage?: string;

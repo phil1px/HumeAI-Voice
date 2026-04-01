@@ -48,7 +48,7 @@ export function VoiceCommandsInfo() {
       {/* Popover */}
       {open && (
         <div
-          className="absolute bottom-full mb-3 right-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 w-72 animate-caption-in"
+          className="absolute bottom-full mb-3 right-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 w-72 animate-caption-in z-50"
           style={{
             background: "var(--panel-bg)",
             border: "1px solid var(--panel-border)",

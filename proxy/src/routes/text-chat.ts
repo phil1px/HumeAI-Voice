@@ -1,11 +1,12 @@
 import { Router, type Request, type Response } from "express";
 import { retrieveContext, formatContext, retrieveUserContext } from "../services/rag.js";
-import { buildSystemPrompt } from "../services/prompt-builder.js";
+import { buildSystemPrompt, UI_ACTIONS_PROMPT } from "../services/prompt-builder.js";
 import { callClaude, parseClaudeJson } from "../services/claude.js";
 import {
   checkRateLimit,
   checkSessionLimit,
   storeMetadata,
+  validateUIAction,
 } from "../services/action-store.js";
 import { addPendingMemory } from "../services/memory-store.js";
 
@@ -71,10 +72,11 @@ router.post("/text-chat", async (req: Request, res: Response) => {
     ]);
     const contextText = formatContext(chunks);
 
-    // Build system prompt with user memory context
+    // Build system prompt with user memory context + UI actions
     const systemPrompt = buildSystemPrompt(contextText, {
       userMemoryContext: userContext.memories,
       userProfileContext: userContext.profile,
+      uiActionsPrompt: UI_ACTIONS_PROMPT,
     });
 
     // Build conversation messages
@@ -127,6 +129,21 @@ router.post("/text-chat", async (req: Request, res: Response) => {
       }
     }
 
+    // Validate UI action against strict allowlist
+    let validatedAction: { action: string; target: string | null } | null = null;
+    if (parsed.ui_action) {
+      const actionData = parsed.ui_action as { action: string; target?: string };
+      const validated = validateUIAction(actionData.action, actionData.target ?? null);
+      if (validated) {
+        validatedAction = { action: validated.action, target: validated.target };
+      } else {
+        console.warn(
+          "[text-chat] Rejected disallowed ui_action:",
+          JSON.stringify(actionData)
+        );
+      }
+    }
+
     // Store metadata for pending-actions (in case frontend polls)
     storeMetadata(sessionId, {
       tone,
@@ -157,6 +174,7 @@ router.post("/text-chat", async (req: Request, res: Response) => {
       safety_flag: safetyFlag,
       safety_reason: parsed.safety_reason ?? null,
       attachments,
+      ...(validatedAction ? { ui_action: validatedAction } : {}),
     });
   } catch (error) {
     console.error("text-chat error:", error);

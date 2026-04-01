@@ -77,6 +77,10 @@ export interface ConversationResponse {
     duration_ms: number;
     script: string;
   };
+  ui_action?: {
+    action: string;
+    target: string | null;
+  };
 }
 
 /** Request body for /api/ask-clint */

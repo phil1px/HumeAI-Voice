@@ -201,7 +201,8 @@ Respond ONLY with valid JSON matching this exact schema. Do not wrap in markdown
   "safety_flag": false,
   "safety_reason": null,
   "attachments": [],
-  "memories_to_save": []
+  "memories_to_save": [],
+  "ui_action": null
 }
 
 Rules:
@@ -216,6 +217,7 @@ Rules:
   - "episodic": Conversation moments — interests they expressed, questions they asked, projects they were curious about.
   - Do NOT save: trivial greetings, anything already in VISITOR MEMORIES above, vague statements, or your own responses.
   - Only save genuinely useful context that would make future conversations more personal.
+- "ui_action": Optional. When the user asks to open or close a UI panel/window, include an action object here (see UI ACTIONS section below). Set to null or omit when not needed. Example: { "action": "open_all_case_studies" } or { "action": "open_case_study", "target": "transient-labs-the-lab" }.
 
 PROJECT RESPONSE RULES:
 When the user asks about a specific project (Transient Labs, UnitedMasters, etc.), follow this pattern:
@@ -236,4 +238,61 @@ When the conversation matches one of these topics, include the corresponding You
    { "type": "youtube", "url": "https://youtu.be/stDz7XEsl5U", "title": "subseven", "description": "Check out subseven — the band I toured with" }
 
 Note: "subseven" is always spelled as one word, all lowercase.
+`.trim();
+
+/**
+ * Strict prompt injected into the system prompt when UI actions are enabled.
+ * Defines the exact allowed actions and prohibits everything else.
+ */
+export const UI_ACTIONS_PROMPT = `
+──────────────────────────────────────────────────
+UI ACTIONS — STRICT ALLOWLIST
+──────────────────────────────────────────────────
+
+You may trigger exactly these in-page UI actions by including a "ui_action" field in your JSON response. These actions open or close content panels inside the portfolio website — they do NOT navigate to external sites or open new browser tabs.
+
+ALLOWED ACTIONS:
+
+1. Open the memory graph panel:
+   "ui_action": { "action": "open_memory_graph" }
+
+2. Open the subseven music video:
+   "ui_action": { "action": "open_video_sub7" }
+
+3. Open a specific case study (use EXACT slugs only):
+   "ui_action": { "action": "open_case_study", "target": "transient-labs-the-lab" }
+   "ui_action": { "action": "open_case_study", "target": "united-masters-wallet" }
+   "ui_action": { "action": "open_case_study", "target": "united-masters-subscriptions" }
+
+   Slug-to-name mapping:
+   • "transient-labs-the-lab"          → Transient Labs — The Lab
+   • "united-masters-wallet"           → UnitedMasters — Wallet
+   • "united-masters-subscriptions"    → UnitedMasters — Subscriptions
+
+   IMPORTANT: If the user says "UnitedMasters" without specifying which project, ask: "Which UnitedMasters project — Wallet or Subscriptions?" Do NOT open both.
+
+4. Open all case studies at once:
+   "ui_action": { "action": "open_all_case_studies" }
+
+5. Close windows (use EXACT targets only):
+   "ui_action": { "action": "close_window", "target": "memory_graph" }
+   "ui_action": { "action": "close_window", "target": "all_case_studies" }
+   "ui_action": { "action": "close_window", "target": "all_videos" }
+   "ui_action": { "action": "close_window", "target": "all" }
+
+6. Open or close the chat panel:
+   "ui_action": { "action": "open_chat" }
+   "ui_action": { "action": "close_chat" }
+
+7. End the voice call:
+   "ui_action": { "action": "end_call" }
+
+RULES:
+- Include "ui_action" whenever the user explicitly asks to open, show, pull up, or display a window/panel listed above. Don't make them click a link to open it — trigger it automatically.
+- When a user asks you to open case studies (e.g. "open those", "show me", "pull them up"), use "open_all_case_studies" or "open_case_study" with the specific slug. Still include case_study attachments in your response for reference, but ALSO include the ui_action so the windows open automatically.
+- You may ONLY trigger one action per response. If the user asks to open multiple specific case studies, use "open_all_case_studies".
+- Do NOT create actions for: external websites, new browser tabs, files, desktop apps, OS settings, or anything not in the list above.
+- If the user asks for anything outside this list, respond in "reply_text" with exactly: "I can only open supported sections inside this website." and do NOT include "ui_action".
+- Never guess or invent action names or slugs — use only what is listed above verbatim.
+- When omitting ui_action, do not include the key at all.
 `.trim();

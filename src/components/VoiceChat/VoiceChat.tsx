@@ -333,10 +333,53 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voice?.messages, voiceMode, startThinking]);
 
-  // Execute UI actions from voice commands
+  // Case study title map (must match proxy allowlist)
+  const CASE_STUDY_TITLES: Record<string, string> = {
+    "transient-labs-the-lab": "Transient Labs — The Lab",
+    "united-masters-wallet": "UnitedMasters — Wallet",
+    "united-masters-subscriptions": "UnitedMasters — Subscriptions",
+  };
+
+  // Execute UI actions — strict allowlist only, no external navigation
   const executeUIAction = useCallback(
     (action: { action: string; target: string | null }) => {
       switch (action.action) {
+        case "open_memory_graph":
+          setShowMemoryGraph(true);
+          break;
+        case "open_video_sub7":
+          openYouTubeVideo("stDz7XEsl5U", "subseven");
+          break;
+        case "open_case_study": {
+          const slug = action.target;
+          if (slug && CASE_STUDY_TITLES[slug]) {
+            openCaseStudy(slug, CASE_STUDY_TITLES[slug]);
+          }
+          break;
+        }
+        case "open_all_case_studies":
+          Object.entries(CASE_STUDY_TITLES).forEach(([slug, title]) => {
+            openCaseStudy(slug, title);
+          });
+          break;
+        case "close_window":
+          switch (action.target) {
+            case "memory_graph":
+              setShowMemoryGraph(false);
+              break;
+            case "all_case_studies":
+              setOpenCaseStudies([]);
+              break;
+            case "all_videos":
+              setOpenYouTubeVideos([]);
+              break;
+            case "all":
+              setShowMemoryGraph(false);
+              setOpenCaseStudies([]);
+              setOpenYouTubeVideos([]);
+              break;
+          }
+          break;
         case "open_chat":
           setPanelOpen(true);
           break;
@@ -346,18 +389,12 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
         case "end_call":
           handleEndChat();
           break;
-        case "navigate_projects":
-        case "navigate_about":
-          if (action.target) {
-            window.location.href = action.target;
-          }
-          break;
         default:
-          console.log("[VoiceChat] Unknown UI action:", action.action);
+          console.warn("[VoiceChat] Disallowed or unknown UI action blocked:", action.action);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    []
+    [openCaseStudy, openYouTubeVideo]
   );
 
   // Track which text response we've already handled
@@ -376,6 +413,11 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
     if (lastResponse.tone) setCurrentTone(lastResponse.tone);
     if (lastResponse.scene !== undefined)
       setCurrentScene(lastResponse.scene ?? null);
+
+    // Execute validated UI action from text pipeline
+    if (lastResponse.ui_action) {
+      executeUIAction(lastResponse.ui_action);
+    }
 
     const replyText = lastResponse.reply_text;
 
@@ -831,7 +873,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
           <div className="flex flex-col items-center gap-4 animate-fade-in">
             <RotatingSubtitle />
 
-            <div className="flex items-center gap-3 mt-2">
+            <div className="relative z-10 flex items-center gap-3 mt-2">
               {/* Start Call button — RyBot-style dark pill */}
               <button
                 onClick={handleStartChat}
