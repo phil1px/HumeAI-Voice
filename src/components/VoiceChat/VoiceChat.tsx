@@ -75,7 +75,6 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   const [openCaseStudies, setOpenCaseStudies] = useState<Array<{ id: string; slug: string; title: string }>>([]);
   const [openYouTubeVideos, setOpenYouTubeVideos] = useState<Array<{ id: string; videoId: string; title: string }>>([]);
   const [showMemoryGraph, setShowMemoryGraph] = useState(false);
-  const [isAudioMuted, setIsAudioMuted] = useState(false);
   const [currentAudioDuration, setCurrentAudioDuration] = useState<number | undefined>(undefined);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Session ID for pending actions polling.
@@ -133,6 +132,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
     isLoading,
     lastResponse,
     sendMessage: sendTextMessage,
+    cancelMessage,
     resetConversation,
   } = useConversation();
 
@@ -285,7 +285,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
           setCurrentTone(metadata.tone);
           setCurrentScene(metadata.scene);
 
-          // Store attachments for this assistant message
+          // Store attachments for this assistant message and auto-open windows
           if (metadata.attachments?.length) {
             console.log("[VoiceChat] Storing attachments for assistant msg", assistantCount - 1, ":", metadata.attachments);
             const typedAtts = metadata.attachments as import("@/lib/schemas/response").Attachment[];
@@ -294,6 +294,14 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
               next.set(assistantCount - 1, typedAtts);
               return next;
             });
+            for (const att of typedAtts) {
+              if (att.type === "case_study" && CASE_STUDY_TITLES[att.url]) {
+                openCaseStudy(att.url, CASE_STUDY_TITLES[att.url]);
+              } else if (att.type === "youtube") {
+                const vid = extractYouTubeId(att.url);
+                if (vid) openYouTubeVideo(vid, att.title ?? "Video");
+              }
+            }
           }
         }
         for (const action of actions) {
@@ -417,6 +425,18 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
     // Execute validated UI action from text pipeline
     if (lastResponse.ui_action) {
       executeUIAction(lastResponse.ui_action);
+    }
+
+    // Auto-open windows for case study and YouTube attachments
+    if (lastResponse.attachments?.length) {
+      for (const att of lastResponse.attachments) {
+        if (att.type === "case_study" && CASE_STUDY_TITLES[att.url]) {
+          openCaseStudy(att.url, CASE_STUDY_TITLES[att.url]);
+        } else if (att.type === "youtube") {
+          const vid = extractYouTubeId(att.url);
+          if (vid) openYouTubeVideo(vid, att.title ?? "Video");
+        }
+      }
     }
 
     const replyText = lastResponse.reply_text;
@@ -563,7 +583,31 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
     }
   }, [voice?.status.value]);
 
-  const GREETING = "Hey there! I'm Clint's digital twin — a conversational version of him here on his portfolio site. I'm here to chat about his design work, creative process, and background. What would you like to know?";
+  const GREETINGS = [
+    "Hey there! I'm Clint's digital twin — a conversational version of him here on his portfolio site. I'm here to chat about his design work, creative process, and background. What would you like to know?",
+    "Yo! Digital Clint here. Ask me about the work, the background, whatever — I'm an open book. What's on your mind?",
+    "Hey, what's up? I'm a conversational version of Clint, set up here so you can dig into his work and story. What are you curious about?",
+    "Hey! I'm a digital version of Clint — here to talk design, background, creative process, all of it. What do you want to know?",
+    "Yo yo yo! This is Clint's digital twin. Design work, background, process — ask me anything. What's up?",
+    "Hey there. Think of me as a conversational version of Clint's portfolio. What would you like to dig into?",
+  ];
+
+  const WELCOME_BACKS = [
+    "Hey, welcome back! Where were we?",
+    "Oh hey, you're back! What else you got?",
+    "Hey! Good to see you again — what's on your mind?",
+    "Back already — nice. What's up?",
+    "Welcome back. What are we getting into?",
+  ];
+
+  const hasStartedBeforeRef = useRef(false);
+
+  function pickGreeting(): string {
+    if (hasStartedBeforeRef.current) {
+      return WELCOME_BACKS[Math.floor(Math.random() * WELCOME_BACKS.length)];
+    }
+    return GREETINGS[Math.floor(Math.random() * GREETINGS.length)];
+  }
 
   // Play audio from base64 data using an HTMLAudioElement
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -572,7 +616,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   const preloadAudio = useCallback((base64: string, format: string): Promise<{ audio: HTMLAudioElement; duration: number } | null> => {
     return new Promise((resolve) => {
       const audio = new Audio(`data:audio/${format};base64,${base64}`);
-      audio.muted = isAudioMuted;
+      audio.muted = false;
       audio.preload = "auto";
 
       audio.oncanplaythrough = () => {
@@ -589,7 +633,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
         }
       }, 3000);
     });
-  }, [isAudioMuted]);
+  }, []);
 
   // Play an already-preloaded audio element — returns promise that resolves when done
   const playPreloadedAudio = useCallback((audio: HTMLAudioElement): Promise<void> => {
@@ -668,8 +712,8 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   // Play a canned greeting — fetch audio first, then play in sync with video
   const greetingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const greetingPlayedRef = useRef(false);
-  const playInstantGreeting = useCallback(() => {
-    // Guard: only play greeting once
+  const playInstantGreeting = useCallback((greetingText: string) => {
+    // Guard: only play greeting once per open
     if (greetingPlayedRef.current) return;
     greetingPlayedRef.current = true;
 
@@ -677,7 +721,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
     startThinking(); // Show thinking.mp4 + "Thinking..." in captions while TTS loads
 
     // Fetch audio, preload fully, then fire video + captions + audio in sync
-    fetchHumeAudio(GREETING).then(async (audioData) => {
+    fetchHumeAudio(greetingText).then(async (audioData) => {
       if (audioData) {
         const preloaded = await preloadAudio(audioData.audio, audioData.format);
         if (preloaded) {
@@ -737,12 +781,16 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       }).catch(() => {});
     }
 
+    // Pick greeting (random first-time or welcome back)
+    const greeting = pickGreeting();
+    hasStartedBeforeRef.current = true;
+
     // Inject greeting into messages
-    setGreetingMessage({ role: "assistant" as const, content: GREETING });
+    setGreetingMessage({ role: "assistant" as const, content: greeting });
 
     // Play greeting audio — EVI connects AFTER greeting finishes
     // This prevents EVI from generating its own greeting that overlaps with ours
-    playInstantGreeting();
+    playInstantGreeting(greeting);
   }, [playInstantGreeting, isActive]);
 
   const handleStartWithTopic = useCallback(
@@ -813,24 +861,16 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
     voice?.unmute();
   }, [voice]);
 
-  const handleToggleAudioMute = useCallback(() => {
-    const newMuted = !isAudioMuted;
-    setIsAudioMuted(newMuted);
-
-    // Mute/unmute EVI audio output
-    if (voice) {
-      if (newMuted) {
-        voice.muteAudio();
-      } else {
-        voice.unmuteAudio();
-      }
-    }
-
-    // Mute/unmute our TTS audio element
+  // Stop ClintOS mid-response — cancels fetch, stops audio, goes idle
+  const handleStop = useCallback(() => {
+    cancelMessage();
     if (audioRef.current) {
-      audioRef.current.muted = newMuted;
+      audioRef.current.pause();
+      audioRef.current = null;
     }
-  }, [isAudioMuted, voice]);
+    voice?.unmute();
+    goIdle();
+  }, [cancelMessage, voice, goIdle]);
 
   const activeClip = getVideoClip(state, currentTone, currentScene);
 
@@ -922,8 +962,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
               isVisible={showCaptions}
               isThinking={state === "thinking" || isLoading}
               isListening={voiceMode && !(voice?.isMuted) && state === "idle" && !greetingActiveRef.current}
-              isAudioMuted={isAudioMuted}
-              onToggleAudioMute={handleToggleAudioMute}
+              onStop={handleStop}
               onClose={handleEndChat}
               onOpenCaseStudy={openCaseStudy}
               onOpenYouTube={handleOpenYouTube}
@@ -979,6 +1018,10 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
         <MemoryGraphWindow
           index={openCaseStudies.length + openYouTubeVideos.length}
           onClose={() => setShowMemoryGraph(false)}
+          onAskAbout={(question) => {
+            setShowMemoryGraph(false);
+            handleSendText(question);
+          }}
         />
       )}
     </div>

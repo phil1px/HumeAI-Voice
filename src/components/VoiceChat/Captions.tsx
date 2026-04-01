@@ -8,8 +8,7 @@ interface CaptionsProps {
   isVisible: boolean;
   isThinking?: boolean;
   isListening?: boolean;
-  isAudioMuted?: boolean;
-  onToggleAudioMute?: () => void;
+  onStop?: () => void;
   onClose: () => void;
   onOpenCaseStudy?: (slug: string, title: string) => void;
   onOpenYouTube?: (url: string, title: string) => void;
@@ -34,7 +33,7 @@ interface CaptionsProps {
  * Shows conversation transcript with speaker labels.
  * The latest message types out with a typewriter animation.
  */
-export function Captions({ messages, isVisible, isThinking, isListening, isAudioMuted, onToggleAudioMute, onClose, onOpenCaseStudy, onOpenYouTube, suggestions, onSelectSuggestion, voiceMode, onUnmuteEVIMic, onMuteEVIMic, micFftData, audioDuration, isAudioPlaying }: CaptionsProps) {
+export function Captions({ messages, isVisible, isThinking, isListening, onStop, onClose, onOpenCaseStudy, onOpenYouTube, suggestions, onSelectSuggestion, voiceMode, onUnmuteEVIMic, onMuteEVIMic, micFftData, audioDuration, isAudioPlaying }: CaptionsProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [inputValue, setInputValue] = useState("");
 
@@ -447,21 +446,19 @@ export function Captions({ messages, isVisible, isThinking, isListening, isAudio
                 className="flex-1 opacity-80"
               />
 
-              {onToggleAudioMute && (
+              {(isThinking || isAudioPlaying) && onStop && (
                 <button
                   type="button"
-                  onClick={onToggleAudioMute}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 transition-all duration-200 ${
-                    isAudioMuted ? "bg-red-500/20 text-red-400" : "icon-btn"
-                  }`}
-                  aria-label={isAudioMuted ? "Unmute ClintOS" : "Mute ClintOS"}
+                  onClick={onStop}
+                  className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-red-500/15 hover:bg-red-500/25 text-red-400 hover:text-red-300 transition-all duration-200"
+                  aria-label="Stop"
                 >
-                  {isAudioMuted ? <VolumeMutedSvg /> : <VolumeSvg />}
+                  <StopSvg />
                 </button>
               )}
             </>
           ) : (
-            /* Default mode: mic | text input | mute */
+            /* Default mode: mic | text input | stop (when active) */
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -471,7 +468,7 @@ export function Captions({ messages, isVisible, isThinking, isListening, isAudio
                 setInputValue("");
                 pendingTranscriptRef.current = "";
               }}
-              className="flex items-center gap-2 w-full"
+              className="flex items-center gap-2 w-full min-w-0"
             >
               <button
                 type="button"
@@ -488,7 +485,7 @@ export function Captions({ messages, isVisible, isThinking, isListening, isAudio
                 onChange={(e) => setInputValue(e.target.value)}
                 placeholder="Type a question..."
                 maxLength={500}
-                className="flex-1 rounded-full px-4 py-2 text-[13px] font-mono focus:outline-none transition-colors"
+                className="flex-1 min-w-0 rounded-full px-4 py-2 text-[13px] font-mono focus:outline-none transition-colors"
                 style={{
                   background: "var(--input-bg)",
                   border: "1px solid var(--input-border)",
@@ -498,16 +495,14 @@ export function Captions({ messages, isVisible, isThinking, isListening, isAudio
                 onBlur={(e) => { e.currentTarget.style.borderColor = "var(--input-border)"; }}
               />
 
-              {onToggleAudioMute && (
+              {(isThinking || isAudioPlaying) && onStop && (
                 <button
                   type="button"
-                  onClick={onToggleAudioMute}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 transition-all duration-200 ${
-                    isAudioMuted ? "bg-red-500/20 text-red-400" : "icon-btn"
-                  }`}
-                  aria-label={isAudioMuted ? "Unmute ClintOS" : "Mute ClintOS"}
+                  onClick={onStop}
+                  className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-red-500/15 hover:bg-red-500/25 text-red-400 hover:text-red-300 transition-all duration-200"
+                  aria-label="Stop"
                 >
-                  {isAudioMuted ? <VolumeMutedSvg /> : <VolumeSvg />}
+                  <StopSvg />
                 </button>
               )}
             </form>
@@ -529,22 +524,10 @@ function MicSvg() {
   );
 }
 
-function VolumeSvg() {
+function StopSvg() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-      <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
-      <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
-    </svg>
-  );
-}
-
-function VolumeMutedSvg() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="w-4 h-4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
-      <line x1="23" y1="9" x2="17" y2="15" />
-      <line x1="17" y1="9" x2="23" y2="15" />
+    <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5">
+      <rect x="4" y="4" width="16" height="16" rx="2" />
     </svg>
   );
 }

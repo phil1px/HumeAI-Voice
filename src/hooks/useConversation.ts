@@ -14,6 +14,7 @@ interface ConversationState {
   isLoading: boolean;
   lastResponse: ConversationResponse | null;
   sendMessage: (text: string) => Promise<void>;
+  cancelMessage: () => void;
   resetConversation: () => void;
 }
 
@@ -45,6 +46,7 @@ export function useConversation(): ConversationState {
   const [lastResponse, setLastResponse] =
     useState<ConversationResponse | null>(null);
   const sessionIdRef = useRef<string>(generateSessionId());
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const sendMessage = useCallback(
     async (text: string) => {
@@ -52,6 +54,11 @@ export function useConversation(): ConversationState {
       setMessages((prev) => [...prev, userMessage]);
       setIsLoading(true);
       setLastResponse(null);
+
+      // Cancel any previous in-flight request
+      abortControllerRef.current?.abort();
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
 
       try {
         // Send last 6 messages as history context
@@ -64,7 +71,6 @@ export function useConversation(): ConversationState {
           history,
         });
 
-        // Retry up to 2 times on 500 errors
         // Use proxy /text-chat if configured, fall back to local API route
         const endpoint = PROXY_URL
           ? `${PROXY_URL}/text-chat`
@@ -72,10 +78,12 @@ export function useConversation(): ConversationState {
 
         let res: Response | null = null;
         for (let attempt = 0; attempt < 3; attempt++) {
+          if (controller.signal.aborted) return;
           res = await fetch(endpoint, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: payload,
+            signal: controller.signal,
           });
           if (res.ok || res.status !== 500) break;
           if (attempt < 2) await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
@@ -100,6 +108,8 @@ export function useConversation(): ConversationState {
         ]);
         setLastResponse(data);
       } catch (error) {
+        // Ignore abort errors — these are intentional cancellations
+        if (error instanceof Error && error.name === "AbortError") return;
         console.error("Conversation error:", error);
         const fallback =
           "I'm having a bit of trouble right now. Try asking me again in a moment.";
@@ -114,13 +124,21 @@ export function useConversation(): ConversationState {
     [messages]
   );
 
+  const cancelMessage = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
+    setIsLoading(false);
+  }, []);
+
   const resetConversation = useCallback(() => {
+    abortControllerRef.current?.abort();
+    abortControllerRef.current = null;
     setMessages([]);
     setLastResponse(null);
     sessionIdRef.current = generateSessionId();
   }, []);
 
-  return { messages, isLoading, lastResponse, sendMessage, resetConversation };
+  return { messages, isLoading, lastResponse, sendMessage, cancelMessage, resetConversation };
 }
 
 function generateSessionId(): string {

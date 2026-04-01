@@ -14,11 +14,11 @@ import { MemoryGraph } from "@supermemory/memory-graph";
 interface MemoryGraphWindowProps {
   index: number;
   onClose: () => void;
+  onAskAbout?: (question: string) => void;
 }
 
 const WINDOW_W = 550;
 const WINDOW_H = 450;
-const CASCADE_OFFSET = 30;
 const FULLSCREEN_PAD = 24;
 
 const PROXY_URL = process.env.NEXT_PUBLIC_PROXY_URL ?? "";
@@ -60,13 +60,14 @@ function getCenteredPos() {
 
 /**
  * Floating draggable window that renders the Supermemory knowledge graph.
- * Supports fullscreen toggle and glass background.
+ * Supports fullscreen toggle, glass background, and a list view with clickable entries.
  */
-export function MemoryGraphWindow({ index, onClose }: MemoryGraphWindowProps) {
+export function MemoryGraphWindow({ index, onClose, onAskAbout }: MemoryGraphWindowProps) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const [documents, setDocuments] = useState<any[] | null>(null);
   const [loading, setLoading] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [view, setView] = useState<"graph" | "list">("graph");
   const [pos, setPos] = useState(getCenteredPos);
   const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
@@ -105,11 +106,9 @@ export function MemoryGraphWindow({ index, onClose }: MemoryGraphWindowProps) {
   // Toggle fullscreen
   const toggleFullscreen = useCallback(() => {
     if (isFullscreen) {
-      // Restore windowed position
       setPos(savedPosRef.current);
       setIsFullscreen(false);
     } else {
-      // Save current position then go fullscreen
       savedPosRef.current = pos;
       setPos({ x: FULLSCREEN_PAD, y: FULLSCREEN_PAD });
       setIsFullscreen(true);
@@ -149,6 +148,19 @@ export function MemoryGraphWindow({ index, onClose }: MemoryGraphWindowProps) {
   const onPointerUp = useCallback(() => {
     setDragging(false);
   }, []);
+
+  // Collect all memory entries across all documents
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const allMemories: { memory: string; docTitle: string }[] = [];
+  if (documents) {
+    for (const doc of documents) {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      for (const entry of doc.memoryEntries ?? []) {
+        const text = typeof entry === "string" ? entry : entry.memory ?? entry.content ?? "";
+        if (text) allMemories.push({ memory: text, docTitle: doc.title });
+      }
+    }
+  }
 
   // Compute dimensions
   const width = isFullscreen
@@ -210,6 +222,37 @@ export function MemoryGraphWindow({ index, onClose }: MemoryGraphWindowProps) {
         </div>
 
         <div className="flex items-center gap-1.5">
+          {/* View toggle — only show when data is loaded */}
+          {!loading && documents && documents.length > 0 && (
+            <button
+              onClick={() => setView(view === "graph" ? "list" : "graph")}
+              className="text-white/30 hover:text-white/60 transition-colors p-1"
+              title={view === "graph" ? "List view" : "Graph view"}
+            >
+              {view === "graph" ? (
+                /* List icon */
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="8" y1="6" x2="21" y2="6" />
+                  <line x1="8" y1="12" x2="21" y2="12" />
+                  <line x1="8" y1="18" x2="21" y2="18" />
+                  <line x1="3" y1="6" x2="3.01" y2="6" />
+                  <line x1="3" y1="12" x2="3.01" y2="12" />
+                  <line x1="3" y1="18" x2="3.01" y2="18" />
+                </svg>
+              ) : (
+                /* Graph icon */
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="6" cy="6" r="3" />
+                  <circle cx="18" cy="6" r="3" />
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="18" r="3" />
+                  <line x1="8.5" y1="7.5" x2="15.5" y2="16.5" />
+                  <line x1="15.5" y1="7.5" x2="8.5" y2="16.5" />
+                </svg>
+              )}
+            </button>
+          )}
+
           {/* Fullscreen toggle */}
           <button
             onClick={toggleFullscreen}
@@ -217,7 +260,6 @@ export function MemoryGraphWindow({ index, onClose }: MemoryGraphWindowProps) {
             title={isFullscreen ? "Exit fullscreen" : "Fullscreen"}
           >
             {isFullscreen ? (
-              /* Minimize icon */
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="4 14 10 14 10 20" />
                 <polyline points="20 10 14 10 14 4" />
@@ -225,7 +267,6 @@ export function MemoryGraphWindow({ index, onClose }: MemoryGraphWindowProps) {
                 <line x1="3" y1="21" x2="10" y2="14" />
               </svg>
             ) : (
-              /* Maximize icon */
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                 <polyline points="15 3 21 3 21 9" />
                 <polyline points="9 21 3 21 3 15" />
@@ -245,7 +286,7 @@ export function MemoryGraphWindow({ index, onClose }: MemoryGraphWindowProps) {
         </div>
       </div>
 
-      {/* Graph content — colors set via :root CSS vars in globals.css */}
+      {/* Content */}
       <div className="flex-1 relative overflow-hidden">
         {loading ? (
           <div className="absolute inset-0 flex items-center justify-center">
@@ -262,7 +303,7 @@ export function MemoryGraphWindow({ index, onClose }: MemoryGraphWindowProps) {
               No memory data available
             </span>
           </div>
-        ) : (
+        ) : view === "graph" ? (
           <GraphErrorBoundary>
             <MemoryGraph
               documents={documents}
@@ -270,6 +311,41 @@ export function MemoryGraphWindow({ index, onClose }: MemoryGraphWindowProps) {
               variant="console"
             />
           </GraphErrorBoundary>
+        ) : (
+          /* List view */
+          <div className="absolute inset-0 overflow-y-auto px-4 py-3">
+            {allMemories.length === 0 ? (
+              <div className="flex items-center justify-center h-full">
+                <span className="text-[11px] font-mono text-white/30">
+                  No memory entries
+                </span>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-1.5">
+                {onAskAbout && (
+                  <p className="text-[10px] font-mono text-white/25 mb-2 tracking-wide uppercase">
+                    Tap a memory to ask about it
+                  </p>
+                )}
+                {allMemories.map((item, i) => (
+                  <button
+                    key={i}
+                    onClick={() => onAskAbout?.(item.memory)}
+                    disabled={!onAskAbout}
+                    className={`text-left px-3 py-2 rounded-lg text-[12px] font-mono text-white/60 leading-relaxed transition-all duration-150 ${
+                      onAskAbout
+                        ? "hover:bg-white/8 hover:text-white/85 active:bg-white/12 cursor-pointer"
+                        : "cursor-default"
+                    }`}
+                    style={{ background: "rgba(255,255,255,0.03)", border: "1px solid rgba(255,255,255,0.05)" }}
+                  >
+                    <span className="text-cyan-400/40 mr-2 text-[10px]">▸</span>
+                    {item.memory}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
       </div>
     </div>
