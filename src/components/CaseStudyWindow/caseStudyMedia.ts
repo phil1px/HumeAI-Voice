@@ -20,16 +20,19 @@ export interface MediaItem {
 
 export const CASE_STUDY_MEDIA: Record<string, MediaItem[]> = {
   "transient-labs-the-lab": [
-    // Add up to 10 items here, e.g.:
-    // { type: "image", src: "/case-studies/transient-labs/cover.jpg", alt: "The Lab dashboard" },
+    { type: "image", src: "/case-studies/transient-labs/cover.jpg", alt: "The Lab — dashboard overview" },
+    // Add more items here (up to 10 total):
+    // { type: "image", src: "/case-studies/transient-labs/flow.png", alt: "Onboarding flow" },
     // { type: "video", src: "https://www.youtube.com/embed/VIDEO_ID" },
   ],
 
   "united-masters-wallet": [
-    // { type: "image", src: "/case-studies/unitedmasters/wallet-cover.jpeg", alt: "Artist Wallet" },
+    { type: "image", src: "/case-studies/unitedmasters/wallet-cover.jpeg", alt: "Artist Wallet" },
+    // { type: "image", src: "/case-studies/unitedmasters/wallet-2.png", alt: "..." },
   ],
 
   "united-masters-subscriptions": [
+    // No images yet — add up to 10 items here:
     // { type: "image", src: "/case-studies/unitedmasters/subs-cover.png", alt: "Subscriptions flow" },
   ],
 };

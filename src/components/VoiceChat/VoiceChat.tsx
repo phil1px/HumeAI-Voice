@@ -86,7 +86,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   const openCaseStudy = useCallback((slug: string, title: string) => {
     setOpenCaseStudies((prev) => {
       if (prev.some((cs) => cs.slug === slug)) return prev;
-      return [...prev, { id: `cs-${Date.now()}`, slug, title }];
+      return [...prev, { id: `cs-${slug}`, slug, title }];
     });
   }, []);
 
@@ -97,7 +97,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   const openYouTubeVideo = useCallback((videoId: string, title: string) => {
     setOpenYouTubeVideos((prev) => {
       if (prev.some((v) => v.videoId === videoId)) return prev;
-      return [...prev, { id: `yt-${Date.now()}`, videoId, title }];
+      return [...prev, { id: `yt-${videoId}`, videoId, title }];
     });
   }, []);
 
