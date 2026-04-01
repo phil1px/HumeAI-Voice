@@ -423,7 +423,7 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
       {/* Input bar */}
       {onSelectSuggestion && (
         <div
-          className="px-4 py-2.5 flex items-center gap-2"
+          className="px-4 pt-2.5 pb-4 flex items-center gap-2"
           style={{ borderTop: "1px solid var(--panel-border-subtle)" }}
         >
           {micOn ? (
@@ -442,7 +442,7 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
                 ref={waveformCanvasRef}
                 width={300}
                 height={24}
-                style={{ height: 24 }}
+                style={{ height: 24, minWidth: 0 }}
                 className="flex-1 opacity-80"
               />
 
