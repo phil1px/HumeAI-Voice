@@ -92,7 +92,7 @@ export function MemoryGraphWindow({ index, onClose, onAskAbout }: MemoryGraphWin
           id: d.id ?? d.documentId ?? crypto.randomUUID(),
           title: d.title ?? "Untitled",
           content: d.content ?? d.summary ?? "",
-          memoryEntries: d.memoryEntries ?? [],
+          memoryEntries: d.memories ?? d.memoryEntries ?? [],
         }));
         setDocuments(enriched);
         setLoading(false);
@@ -156,7 +156,7 @@ export function MemoryGraphWindow({ index, onClose, onAskAbout }: MemoryGraphWin
     for (const doc of documents) {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       for (const entry of doc.memoryEntries ?? []) {
-        const text = typeof entry === "string" ? entry : entry.memory ?? entry.content ?? "";
+        const text = typeof entry === "string" ? entry : entry.content ?? entry.memory ?? entry.text ?? "";
         if (text) allMemories.push({ memory: text, docTitle: doc.title });
       }
     }
