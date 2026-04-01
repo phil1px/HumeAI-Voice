@@ -9,6 +9,7 @@ interface DigitalTwinProps {
   isPlaying: boolean;
   audioCurrentTimeMs: number;
   spriteSheetUrl: string;
+  size?: number;
 }
 
 /**
@@ -20,6 +21,7 @@ export function DigitalTwin({
   isPlaying,
   audioCurrentTimeMs,
   spriteSheetUrl,
+  size = 300,
 }: DigitalTwinProps) {
   const currentViseme = useVisemePlayer(
     visemeTrack,
@@ -33,8 +35,8 @@ export function DigitalTwin({
         <SpriteHead
           currentViseme={currentViseme}
           spriteSheetUrl={spriteSheetUrl}
-          width={300}
-          height={300}
+          width={size}
+          height={size}
         />
         {/* Subtle glow effect */}
         <div

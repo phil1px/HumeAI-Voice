@@ -11,8 +11,10 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.79.0",
+    "@humeai/voice-react": "^0.2.14",
     "@pixi/react": "^8.0.5",
     "@supabase/supabase-js": "^2.99.2",
+    "@supermemory/memory-graph": "^0.2.0",
     "dotenv": "^17.3.1",
     "glob": "^13.0.6",
     "gray-matter": "^4.0.3",

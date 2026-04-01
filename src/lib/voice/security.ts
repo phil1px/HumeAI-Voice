@@ -9,7 +9,7 @@ interface SecurityResult {
 }
 
 /** Max characters allowed per TTS call */
-const MAX_TTS_LENGTH = 500;
+const MAX_TTS_LENGTH = 1500;
 
 /** Track recent TTS scripts per session for anti-harvesting */
 const sessionScripts = new Map<string, Set<string>>();

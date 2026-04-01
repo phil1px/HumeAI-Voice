@@ -1,8 +1,176 @@
 @import "tailwindcss";
 
+/* ==========================================
+   THEME: CSS custom properties
+   ========================================== */
+
+:root {
+  /* Dark theme (default) */
+  --bg: #000000;
+  --panel-bg: rgba(0, 0, 0, 0.85);
+  --panel-border: rgba(255, 255, 255, 0.10);
+  --panel-border-subtle: rgba(255, 255, 255, 0.06);
+  --panel-header-bg: rgba(255, 255, 255, 0.03);
+  --btn-glass-bg: rgba(255, 255, 255, 0.08);
+  --btn-glass-border: rgba(255, 255, 255, 0.12);
+  --btn-glass-shadow: rgba(0, 0, 0, 0.20);
+  --btn-glass-hover-bg: rgba(255, 255, 255, 0.14);
+  --btn-glass-hover-shadow: rgba(0, 0, 0, 0.30);
+  --btn-icon-bg: rgba(255, 255, 255, 0.05);
+  --btn-icon-border: rgba(255, 255, 255, 0.10);
+  --btn-icon-hover-bg: rgba(255, 255, 255, 0.10);
+  --btn-icon-active-bg: rgba(255, 255, 255, 0.12);
+  --btn-icon-active-border: rgba(255, 255, 255, 0.20);
+  --text-primary: rgba(255, 255, 255, 0.90);
+  --text-secondary: rgba(255, 255, 255, 0.70);
+  --text-muted: rgba(255, 255, 255, 0.40);
+  --text-faint: rgba(255, 255, 255, 0.25);
+  --text-label-user: #60a5fa;
+  --text-label-assistant: #34d399;
+  --eq-bar: rgba(255, 255, 255, 0.35);
+  --chip-bg: rgba(255, 255, 255, 0.03);
+  --chip-border: rgba(255, 255, 255, 0.06);
+  --chip-hover-bg: rgba(255, 255, 255, 0.08);
+  --chip-hover-border: rgba(255, 255, 255, 0.15);
+  --timer-color: rgba(255, 255, 255, 0.50);
+  --ctrl-bg: rgba(255, 255, 255, 0.07);
+  --ctrl-border: rgba(255, 255, 255, 0.10);
+  --ctrl-shadow: rgba(0, 0, 0, 0.30);
+  --input-bg: rgba(255, 255, 255, 0.05);
+  --input-border: rgba(255, 255, 255, 0.08);
+  --input-focus-border: rgba(255, 255, 255, 0.20);
+  --input-text: rgba(255, 255, 255, 0.80);
+  --input-placeholder: rgba(255, 255, 255, 0.25);
+  --subtitle-text: rgba(255, 255, 255, 0.30);
+  --shadow-panel: 0 4px 20px rgba(0, 0, 0, 0.40);
+  --shadow-window: 0 8px 40px rgba(0, 0, 0, 0.50);
+  --shadow-popover: 0 8px 32px rgba(0, 0, 0, 0.50);
+}
+
+[data-theme="light"] {
+  /* Light theme — cool sky-blue ground that makes the cyan wireframe sing */
+  --bg: #EAF4FF;
+  --panel-bg: rgba(255, 255, 255, 0.82);
+  --panel-border: rgba(14, 165, 233, 0.20);
+  --panel-border-subtle: rgba(14, 165, 233, 0.10);
+  --panel-header-bg: rgba(14, 165, 233, 0.05);
+  --btn-glass-bg: rgba(14, 165, 233, 0.07);
+  --btn-glass-border: rgba(14, 165, 233, 0.22);
+  --btn-glass-shadow: rgba(14, 165, 233, 0.10);
+  --btn-glass-hover-bg: rgba(14, 165, 233, 0.13);
+  --btn-glass-hover-shadow: rgba(14, 165, 233, 0.20);
+  --btn-icon-bg: rgba(14, 165, 233, 0.07);
+  --btn-icon-border: rgba(14, 165, 233, 0.18);
+  --btn-icon-hover-bg: rgba(14, 165, 233, 0.13);
+  --btn-icon-active-bg: rgba(14, 165, 233, 0.14);
+  --btn-icon-active-border: rgba(14, 165, 233, 0.32);
+  --text-primary: rgba(13, 24, 41, 0.90);
+  --text-secondary: rgba(13, 24, 41, 0.70);
+  --text-muted: rgba(13, 24, 41, 0.50);
+  --text-faint: rgba(13, 24, 41, 0.30);
+  --text-label-user: #0284c7;
+  --text-label-assistant: #059669;
+  --eq-bar: rgba(13, 24, 41, 0.28);
+  --chip-bg: rgba(14, 165, 233, 0.05);
+  --chip-border: rgba(14, 165, 233, 0.12);
+  --chip-hover-bg: rgba(14, 165, 233, 0.12);
+  --chip-hover-border: rgba(14, 165, 233, 0.26);
+  --timer-color: rgba(13, 24, 41, 0.45);
+  --ctrl-bg: rgba(255, 255, 255, 0.72);
+  --ctrl-border: rgba(14, 165, 233, 0.18);
+  --ctrl-shadow: rgba(14, 165, 233, 0.08);
+  --input-bg: rgba(14, 165, 233, 0.05);
+  --input-border: rgba(14, 165, 233, 0.15);
+  --input-focus-border: rgba(14, 165, 233, 0.35);
+  --input-text: rgba(13, 24, 41, 0.85);
+  --input-placeholder: rgba(13, 24, 41, 0.30);
+  --subtitle-text: rgba(13, 24, 41, 0.40);
+  --shadow-panel: 0 2px 12px rgba(14, 165, 233, 0.10), 0 1px 4px rgba(14, 165, 233, 0.06);
+  --shadow-window: 0 4px 20px rgba(14, 165, 233, 0.12), 0 1px 6px rgba(14, 165, 233, 0.07);
+  --shadow-popover: 0 4px 16px rgba(14, 165, 233, 0.12), 0 1px 6px rgba(14, 165, 233, 0.08);
+}
+
+/* Video — invert+hue-rotate in light theme: black bg → white, cyan stays cyan */
+[data-theme="light"] .video-blend video {
+  filter: invert(1) hue-rotate(180deg);
+}
+
+/* Theme transition — applied briefly on toggle to smooth dark↔light switch */
+html.theme-fade,
+html.theme-fade * {
+  transition: color 0.3s ease, background-color 0.3s ease, border-color 0.3s ease,
+    box-shadow 0.3s ease, filter 0.3s ease !important;
+}
+
+/* Shared component classes */
+.start-btn {
+  background: var(--btn-glass-bg);
+  border: 1px solid var(--btn-glass-border);
+  box-shadow: 0 2px 12px var(--btn-glass-shadow);
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.start-btn:hover {
+  background: var(--btn-glass-hover-bg);
+  box-shadow: 0 4px 20px var(--btn-glass-hover-shadow);
+}
+.icon-btn {
+  background: var(--btn-icon-bg);
+  border: 1px solid var(--btn-icon-border);
+  color: var(--text-muted);
+  transition: background 0.2s, color 0.2s, border-color 0.2s;
+}
+.icon-btn:hover {
+  background: var(--btn-icon-hover-bg);
+  color: var(--text-secondary);
+}
+.icon-btn.active {
+  background: var(--btn-icon-active-bg);
+  border-color: var(--btn-icon-active-border);
+  color: var(--text-secondary);
+}
+.chip-btn {
+  background: var(--chip-bg);
+  border: 1px solid var(--chip-border);
+  color: var(--text-muted);
+  transition: all 0.3s;
+}
+.chip-btn:hover {
+  background: var(--chip-hover-bg);
+  border-color: var(--chip-hover-border);
+  color: var(--text-primary);
+}
+
 :root {
   --background: #ffffff;
   --foreground: #171717;
+
+  /* Supermemory Memory Graph — console theme (purple edges, teal nodes) */
+  --graph-bg: #0a0e14;
+  --graph-doc-fill: #161B22;
+  --graph-doc-stroke: #2A3040;
+  --graph-doc-inner: #0D1117;
+  --graph-mem-fill: #0D1F2D;
+  --graph-mem-fill-hover: #133044;
+  --graph-mem-stroke: #2DD4A8;
+  --graph-accent: #7C5CFC;
+  --graph-edge-derives: #7C5CFC;
+  --graph-edge-updates: #A78BFA;
+  --graph-edge-extends: #6D28D9;
+  --graph-mem-border-recent: #2DD4A8;
+  --graph-mem-border-expiring: #F59E0B;
+  --graph-mem-border-forgotten: #EF4444;
+  --graph-glow: #7C5CFC;
+  --graph-icon: #7C5CFC;
+  --graph-text-primary: #ffffff;
+  --graph-text-secondary: #e2e8f0;
+  --graph-text-muted: #94a3b8;
+  --graph-popover-bg: #0D1117;
+  --graph-popover-border: #2A3040;
+  --graph-popover-text-primary: #ffffff;
+  --graph-popover-text-secondary: #e2e8f0;
+  --graph-popover-text-muted: #94a3b8;
+  --graph-control-bg: #0D1117;
+  --graph-control-border: #2A3040;
 }
 
 @theme inline {
@@ -23,4 +191,79 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-fade-in {
+  animation: fade-in 0.4s ease-out;
+}
+
+/* RyBot-style control bar entrance */
+@keyframes control-bar-in {
+  0% { opacity: 0; transform: scale(0.85) scaleX(0.9); }
+  60% { transform: scale(1.02) scaleX(1.02); }
+  100% { opacity: 1; transform: scale(1) scaleX(1); }
+}
+.animate-control-bar-in {
+  animation: control-bar-in 0.3s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+}
+
+/* Start button fade-in with slide up */
+@keyframes start-button-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-start-button-in {
+  animation: start-button-in 0.8s ease forwards;
+  animation-delay: 0.3s;
+  opacity: 0;
+}
+
+/* Captions panel entrance */
+@keyframes caption-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-caption-in {
+  animation: caption-in 0.25s ease-out;
+}
+
+/* Individual caption entry fade-in */
+@keyframes caption-entry-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.animate-caption-entry {
+  animation: caption-entry-in 0.3s ease;
+}
+
+/* Thinking dots animation */
+@keyframes thinking-dots {
+  0% { content: ""; }
+  25% { content: "."; }
+  50% { content: ".."; }
+  75% { content: "..."; }
+  100% { content: ""; }
+}
+.animate-thinking-dots {
+  animation: thinking-blink 1.4s infinite steps(1);
+}
+@keyframes thinking-blink {
+  0%, 100% { opacity: 0.3; }
+  25% { opacity: 0.5; }
+  50% { opacity: 0.8; }
+  75% { opacity: 1; }
+}
+
+/* Mic recording pulse */
+@keyframes mic-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+  50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+}
+.animate-mic-pulse {
+  animation: mic-pulse 1.5s ease-in-out infinite;
 }

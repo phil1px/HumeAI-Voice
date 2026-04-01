@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
+
+export const dynamic = "force-dynamic";
 import { getAnthropic } from "@/lib/anthropic";
 import { retrieveContext } from "@/lib/rag/retrieval";
 import { buildSystemPrompt } from "@/lib/prompts/system-prompt";
@@ -94,13 +96,8 @@ export async function POST(request: NextRequest) {
     }
     messages.push({ role: "user", content: message });
 
-    // Call Claude
-    const claudeResponse = await getAnthropic().messages.create({
-      model: "claude-sonnet-4-20250514",
-      max_tokens: 1024,
-      system: systemPrompt,
-      messages,
-    });
+    // Call Claude with retry for transient errors
+    const claudeResponse = await callClaudeWithRetry(systemPrompt, messages);
 
     // Extract text from response
     const responseText =
@@ -108,16 +105,21 @@ export async function POST(request: NextRequest) {
         ? claudeResponse.content[0].text
         : "";
 
-    // Parse Claude's JSON response
+    // Parse Claude's JSON response (strip markdown code fences if present)
     let parsed;
     try {
-      parsed = ClaudeResponseSchema.parse(JSON.parse(responseText));
+      const cleanedText = responseText
+        .replace(/^```(?:json)?\s*\n?/i, "")
+        .replace(/\n?```\s*$/i, "")
+        .trim();
+      parsed = ClaudeResponseSchema.parse(JSON.parse(cleanedText));
     } catch {
       // If Claude didn't return valid JSON, wrap the text as a fallback
       console.error("Failed to parse Claude JSON response:", responseText);
       parsed = {
         reply_text: responseText || "I'm having trouble responding right now.",
         tone: "neutral" as const,
+        scene: null,
         safety_flag: false,
         safety_reason: null,
       };
@@ -130,9 +132,11 @@ export async function POST(request: NextRequest) {
     const response: ConversationResponse = {
       reply_text: parsed.reply_text,
       tone: parsed.tone,
+      scene: parsed.scene ?? undefined,
       viseme_track: visemeTrack,
       safety_flag: parsed.safety_flag,
       safety_reason: parsed.safety_reason ?? undefined,
+      ...(parsed.attachments?.length ? { attachments: parsed.attachments } : {}),
     };
 
     // TTS synthesis (skip if safety flagged or no voice config)
@@ -166,6 +170,7 @@ export async function POST(request: NextRequest) {
         message: message.slice(0, 100),
         reply_length: parsed.reply_text.length,
         tone: parsed.tone,
+        scene: parsed.scene ?? null,
         safety_flag: parsed.safety_flag,
         safety_reason: parsed.safety_reason,
         has_audio: !!response.audio,
@@ -181,6 +186,31 @@ export async function POST(request: NextRequest) {
       { status: 500 }
     );
   }
+}
+
+async function callClaudeWithRetry(
+  systemPrompt: string,
+  messages: { role: "user" | "assistant"; content: string }[],
+  maxRetries = 3
+) {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await getAnthropic().messages.create({
+        model: "claude-sonnet-4-20250514",
+        max_tokens: 1024,
+        system: systemPrompt,
+        messages,
+      });
+    } catch (err: unknown) {
+      const status = (err as { status?: number }).status;
+      const isRetryable = status === 500 || status === 529 || status === 503;
+      if (!isRetryable || attempt === maxRetries) throw err;
+      const delay = Math.pow(2, attempt - 1) * 1000; // 1s, 2s, 4s
+      console.log(`Claude API ${status} — retrying in ${delay}ms (attempt ${attempt}/${maxRetries})`);
+      await new Promise((r) => setTimeout(r, delay));
+    }
+  }
+  throw new Error("Unreachable");
 }
 
 function checkRateLimit(ip: string): boolean {

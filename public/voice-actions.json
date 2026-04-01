@@ -1,0 +1,37 @@
+{
+  "version": "1.0",
+  "actions": [
+    {
+      "id": "navigate_projects",
+      "triggers": ["show projects", "go to projects", "see your work", "show me your projects"],
+      "description": "Navigate to the projects page",
+      "handler": "navigate",
+      "target": "/projects"
+    },
+    {
+      "id": "navigate_about",
+      "triggers": ["tell me more about you", "go to about", "show about page"],
+      "description": "Navigate to the about page",
+      "handler": "navigate",
+      "target": "/about"
+    },
+    {
+      "id": "open_chat",
+      "triggers": ["open chat", "show chat panel", "open the chat window"],
+      "description": "Open the chat panel",
+      "handler": "open-panel"
+    },
+    {
+      "id": "close_chat",
+      "triggers": ["close chat", "hide chat", "close the chat window"],
+      "description": "Close the chat panel",
+      "handler": "close-panel"
+    },
+    {
+      "id": "end_call",
+      "triggers": ["end call", "hang up", "end the call", "end the conversation"],
+      "description": "End the voice chat session",
+      "handler": "end-call"
+    }
+  ]
+}

@@ -39,13 +39,17 @@ export function SpriteHead({
       const frameWidth = img.naturalWidth / SHEET_COLS;
       const frameHeight = img.naturalHeight / SHEET_ROWS;
 
+      // Crop off the bottom ~15% of each frame to hide baked-in text labels
+      const cropRatio = 0.85;
+      const srcHeight = frameHeight * cropRatio;
+
       ctx.clearRect(0, 0, width, height);
       ctx.drawImage(
         img,
         frame.col * frameWidth,
         frame.row * frameHeight,
         frameWidth,
-        frameHeight,
+        srcHeight,
         0,
         0,
         width,

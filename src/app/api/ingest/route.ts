@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 
+export const dynamic = "force-dynamic";
+
 /**
  * Protected admin endpoint to trigger knowledge base re-ingestion.
  * Requires X-Admin-Key header matching ADMIN_KEY env var.

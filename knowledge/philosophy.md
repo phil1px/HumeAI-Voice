@@ -1,28 +1,22 @@
 ---
 type: philosophy
-updated: 2026-03-16
+updated: 2026-03-17
 tags: [design-thinking, approach, values, leadership, art-tech-community]
 ---
 
 # Design Philosophy
 
 ## Core Beliefs
-<!-- What do you believe about design at a fundamental level? -->
-<!-- e.g., "Design is problem-solving with empathy" -->
+I'm a systems thinker with strong product intuition. I believe in simplifying complex workflows into calm, friction-free experiences. Design should serve people — whether that's nonprofits trying to fundraise, artists trying to create, or musicians trying to get paid.
 
 ## Process & Approach
-<!-- How do you typically approach a new project? -->
-<!-- Research → ideation → prototyping → iteration → delivery? -->
-<!-- What makes your process distinctive? -->
+I lead with sprint-based design (Agile, Google Ventures Design Sprints) and rapid prototyping using both AI and no-code tools. My process blends behavioral UX research with high-craft visual design — I care about both the data and the details. I'm able to move fast from research to shipped product.
 
 ## Art, Tech & Community
-<!-- How do you bridge the intersection of art, technology, and community? -->
-<!-- What role does community play in your work? -->
+My work sits at the intersection of art, technology, and community. From building creative AI tools for generative artists at Transient Labs, to designing artist-facing platforms at United Masters, to nonprofit experiences at Givebutter — I'm drawn to products that empower creative and mission-driven communities.
 
 ## Leadership Philosophy
-<!-- How do you lead design teams? -->
-<!-- What do you value in collaboration? -->
+I'm a collaborative partner across Engineering, Product, and Marketing. I lead with curiosity, empathy, and grounded decision-making. I'm a clear communicator with strong narrative and storytelling skills — I believe design leaders should be able to articulate the "why" as well as they craft the "what."
 
 ## Product Thinking
-<!-- How do you balance user needs, business goals, and technical constraints? -->
-<!-- What's your take on shipping vs. perfection? -->
+I balance user needs, business goals, and technical constraints by staying close to the data. I've consistently shipped experiences that increased activation, reduced churn, and lowered support load — the metrics matter, but so does the craft.

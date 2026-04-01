@@ -1,11 +1,12 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
-import type { ConversationResponse } from "@/lib/schemas/response";
+import type { ConversationResponse, Attachment } from "@/lib/schemas/response";
 
-interface Message {
+export interface Message {
   role: "user" | "assistant";
   content: string;
+  attachments?: Attachment[];
 }
 
 interface ConversationState {
@@ -13,10 +14,30 @@ interface ConversationState {
   isLoading: boolean;
   lastResponse: ConversationResponse | null;
   sendMessage: (text: string) => Promise<void>;
+  resetConversation: () => void;
+}
+
+const PROXY_URL = process.env.NEXT_PUBLIC_PROXY_URL ?? "";
+
+/**
+ * Get or create a persistent user ID stored in localStorage.
+ * This survives across sessions so Supermemory can recognize returning visitors.
+ */
+function getOrCreateUserId(): string {
+  if (typeof window === "undefined") return "anonymous";
+  const KEY = "clintos-user-id";
+  let id = localStorage.getItem(KEY);
+  if (!id) {
+    id = `user-${crypto.randomUUID()}`;
+    localStorage.setItem(KEY, id);
+  }
+  return id;
 }
 
 /**
- * Hook that manages conversation state and API calls to /api/ask-clint.
+ * Hook that manages conversation state and API calls.
+ * Text fallback path: sends to Railway proxy /text-chat.
+ * Voice path: messages are injected externally via addMessage().
  */
 export function useConversation(): ConversationState {
   const [messages, setMessages] = useState<Message[]>([]);
@@ -36,28 +57,46 @@ export function useConversation(): ConversationState {
         // Send last 6 messages as history context
         const history = [...messages, userMessage].slice(-6);
 
-        const res = await fetch("/api/ask-clint", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            message: text,
-            session_id: sessionIdRef.current,
-            history,
-          }),
+        const payload = JSON.stringify({
+          message: text,
+          session_id: sessionIdRef.current,
+          user_id: getOrCreateUserId(),
+          history,
         });
 
-        if (!res.ok) {
-          const error = await res.json().catch(() => ({}));
+        // Retry up to 2 times on 500 errors
+        // Use proxy /text-chat if configured, fall back to local API route
+        const endpoint = PROXY_URL
+          ? `${PROXY_URL}/text-chat`
+          : "/api/ask-clint";
+
+        let res: Response | null = null;
+        for (let attempt = 0; attempt < 3; attempt++) {
+          res = await fetch(endpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: payload,
+          });
+          if (res.ok || res.status !== 500) break;
+          if (attempt < 2) await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)));
+        }
+
+        if (!res!.ok) {
+          const error = await res!.json().catch(() => ({}));
           throw new Error(
-            error.error ?? `Request failed with status ${res.status}`
+            error.error ?? `Request failed with status ${res!.status}`
           );
         }
 
-        const data: ConversationResponse = await res.json();
+        const data: ConversationResponse = await res!.json();
 
         setMessages((prev) => [
           ...prev,
-          { role: "assistant", content: data.reply_text },
+          {
+            role: "assistant",
+            content: data.reply_text,
+            ...(data.attachments?.length ? { attachments: data.attachments } : {}),
+          },
         ]);
         setLastResponse(data);
       } catch (error) {
@@ -75,7 +114,13 @@ export function useConversation(): ConversationState {
     [messages]
   );
 
-  return { messages, isLoading, lastResponse, sendMessage };
+  const resetConversation = useCallback(() => {
+    setMessages([]);
+    setLastResponse(null);
+    sessionIdRef.current = generateSessionId();
+  }, []);
+
+  return { messages, isLoading, lastResponse, sendMessage, resetConversation };
 }
 
 function generateSessionId(): string {
