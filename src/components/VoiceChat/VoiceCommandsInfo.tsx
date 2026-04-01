@@ -55,7 +55,7 @@ export function VoiceCommandsInfo({ direction = "up", size = "md" }: VoiceComman
       {/* Popover */}
       {open && (
         <div
-          className={`absolute ${direction === "down" ? "top-full mt-2" : "bottom-full mb-3"} right-0 w-72 animate-caption-in z-50`}
+          className={`absolute ${direction === "down" ? "top-full mt-2" : "bottom-full mb-3"} right-0 w-72 animate-caption-in z-[300]`}
           style={{
             background: "var(--panel-bg)",
             border: "1px solid var(--panel-border)",

@@ -337,11 +337,10 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
     >
       {/* Header */}
       <div
-        className="relative flex justify-between items-center px-4 py-2.5 overflow-hidden"
+        className="relative flex justify-between items-center px-4 py-2.5"
         style={{
           borderBottom: "1px solid var(--panel-border-subtle)",
           background: "var(--panel-header-bg)",
-          borderRadius: "12px 12px 0 0",
         }}
       >
         <span className="text-[10px] font-mono font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
@@ -368,7 +367,7 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
           )}
 
           {/* Info / voice commands */}
-          <VoiceCommandsInfo direction="down" size="sm" />
+          <VoiceCommandsInfo direction="up" size="sm" />
 
           {/* Close */}
           <button
