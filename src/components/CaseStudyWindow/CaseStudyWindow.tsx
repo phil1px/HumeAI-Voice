@@ -1,20 +1,27 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback, type PointerEvent } from "react";
+import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  type PointerEvent,
+} from "react";
+import { CASE_STUDY_MEDIA, type MediaItem } from "./caseStudyMedia";
 
 interface CaseStudyWindowProps {
   slug: string;
   title: string;
-  index: number; // For cascading position
+  index: number;
   onClose: () => void;
 }
 
-const WINDOW_W = 450;
+const WINDOW_W = 480;
 const CASCADE_OFFSET = 30;
 
 /**
- * Floating draggable window that renders a project case study from markdown.
- * Multiple instances can coexist — each offsets position for a cascade effect.
+ * Floating draggable window that renders a project case study.
+ * A media carousel sits above the text when media items are configured.
  */
 export function CaseStudyWindow({ slug, title, index, onClose }: CaseStudyWindowProps) {
   const [content, setContent] = useState<string | null>(null);
@@ -25,6 +32,9 @@ export function CaseStudyWindow({ slug, title, index, onClose }: CaseStudyWindow
   });
   const [dragging, setDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [lightbox, setLightbox] = useState<{ src: string; alt?: string } | null>(null);
+
+  const media = CASE_STUDY_MEDIA[slug] ?? [];
 
   // Fetch markdown content
   useEffect(() => {
@@ -41,11 +51,10 @@ export function CaseStudyWindow({ slug, title, index, onClose }: CaseStudyWindow
       });
   }, [slug]);
 
-  // Drag handlers (same pattern as ChatPanel)
   const onPointerDown = useCallback(
     (e: PointerEvent<HTMLDivElement>) => {
       const target = e.target as HTMLElement;
-      if (target.closest("button")) return;
+      if (target.closest("button") || target.closest("iframe")) return;
       setDragging(true);
       setDragOffset({ x: e.clientX - pos.x, y: e.clientY - pos.y });
       (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -69,68 +78,285 @@ export function CaseStudyWindow({ slug, title, index, onClose }: CaseStudyWindow
   }, []);
 
   return (
-    <div
-      className="fixed z-50 animate-caption-in"
-      style={{
-        left: pos.x,
-        top: pos.y,
-        width: WINDOW_W,
-        maxHeight: "450px",
-        background: "var(--panel-bg)",
-        border: "1px solid var(--panel-border)",
-        borderRadius: "14px",
-        boxShadow: "var(--shadow-window)",
-        backdropFilter: "blur(20px)",
-        display: "flex",
-        flexDirection: "column",
-        overflow: "hidden",
-      }}
-    >
-      {/* Drag handle / header */}
+    <>
       <div
-        className="flex items-center justify-between px-4 py-3 cursor-grab active:cursor-grabbing select-none"
+        className="fixed z-50 animate-caption-in flex flex-col overflow-hidden"
         style={{
-          borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
-          background: "rgba(255, 255, 255, 0.03)",
+          left: pos.x,
+          top: pos.y,
+          width: WINDOW_W,
+          maxHeight: media.length > 0 ? "700px" : "480px",
+          background: "var(--panel-bg)",
+          border: "1px solid var(--panel-border)",
+          borderRadius: "14px",
+          boxShadow: "var(--shadow-window)",
+          backdropFilter: "blur(20px)",
         }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
       >
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[10px] font-mono font-semibold text-emerald-400 uppercase tracking-wider shrink-0">
-            Case Study
-          </span>
-          <span className="text-xs font-medium text-white/70 truncate">
-            {title}
-          </span>
-        </div>
-        <button
-          onClick={onClose}
-          className="text-white/30 hover:text-white/60 transition-colors text-sm leading-none p-1 shrink-0 ml-2"
-          aria-label="Close case study"
+        {/* Drag handle / header */}
+        <div
+          className="flex items-center justify-between px-4 py-3 cursor-grab active:cursor-grabbing select-none shrink-0"
+          style={{
+            borderBottom: "1px solid rgba(255, 255, 255, 0.08)",
+            background: "rgba(255, 255, 255, 0.03)",
+          }}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
         >
-          &times;
-        </button>
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-[10px] font-mono font-semibold text-emerald-400 uppercase tracking-wider shrink-0">
+              Case Study
+            </span>
+            <span className="text-xs font-medium text-white/70 truncate">
+              {title}
+            </span>
+          </div>
+          <button
+            onClick={onClose}
+            className="text-white/30 hover:text-white/60 transition-colors text-sm leading-none p-1 shrink-0 ml-2"
+            aria-label="Close case study"
+          >
+            &times;
+          </button>
+        </div>
+
+        {/* Carousel — only rendered when media is configured */}
+        {media.length > 0 && (
+          <div className="shrink-0" style={{ borderBottom: "1px solid rgba(255,255,255,0.06)" }}>
+            <Carousel items={media} onImageClick={(src, alt) => setLightbox({ src, alt })} />
+          </div>
+        )}
+
+        {/* Scrollable text content */}
+        <div className="flex-1 overflow-y-auto px-5 py-4" style={{ scrollBehavior: "smooth" }}>
+          {loading ? (
+            <div className="flex items-center justify-center py-8">
+              <span className="text-xs font-mono text-white/30">Loading case study...</span>
+            </div>
+          ) : content ? (
+            <MarkdownContent content={content} />
+          ) : (
+            <p className="text-xs font-mono text-white/30">Case study not found.</p>
+          )}
+        </div>
       </div>
 
-      {/* Scrollable content */}
-      <div className="flex-1 overflow-y-auto px-5 py-4" style={{ scrollBehavior: "smooth" }}>
-        {loading ? (
-          <div className="flex items-center justify-center py-8">
-            <span className="text-xs font-mono text-white/30">Loading case study...</span>
-          </div>
-        ) : content ? (
-          <MarkdownContent content={content} />
+      {/* Lightbox portal */}
+      {lightbox && (
+        <Lightbox
+          src={lightbox.src}
+          alt={lightbox.alt}
+          onClose={() => setLightbox(null)}
+        />
+      )}
+    </>
+  );
+}
+
+// ─── Carousel ────────────────────────────────────────────────────────────────
+
+function Carousel({
+  items,
+  onImageClick,
+}: {
+  items: MediaItem[];
+  onImageClick: (src: string, alt?: string) => void;
+}) {
+  const [current, setCurrent] = useState(0);
+  const total = items.length;
+  const item = items[current];
+
+  const prev = () => setCurrent((c) => (c - 1 + total) % total);
+  const next = () => setCurrent((c) => (c + 1) % total);
+
+  return (
+    <div className="relative w-full bg-black/40 select-none" style={{ aspectRatio: "16/9" }}>
+      {/* Slide */}
+      <div className="absolute inset-0">
+        {item.type === "image" ? (
+          <img
+            src={item.src}
+            alt={item.alt ?? ""}
+            className="w-full h-full object-cover cursor-zoom-in"
+            draggable={false}
+            onClick={() => onImageClick(item.src, item.alt)}
+          />
         ) : (
-          <p className="text-xs font-mono text-white/30">Case study not found.</p>
+          <iframe
+            src={item.src}
+            title={item.alt ?? "Video"}
+            className="w-full h-full"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+          />
+        )}
+      </div>
+
+      {/* Left arrow */}
+      {total > 1 && (
+        <button
+          onClick={prev}
+          className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 z-10"
+          style={{ background: "rgba(0,0,0,0.45)", border: "1px solid rgba(255,255,255,0.12)" }}
+          aria-label="Previous"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-white/70">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+        </button>
+      )}
+
+      {/* Right arrow */}
+      {total > 1 && (
+        <button
+          onClick={next}
+          className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 z-10"
+          style={{ background: "rgba(0,0,0,0.45)", border: "1px solid rgba(255,255,255,0.12)" }}
+          aria-label="Next"
+        >
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-white/70">
+            <polyline points="9 18 15 12 9 6" />
+          </svg>
+        </button>
+      )}
+
+      {/* Dot indicators */}
+      {total > 1 && (
+        <div className="absolute bottom-2.5 left-1/2 -translate-x-1/2 flex items-center gap-1.5 z-10">
+          {items.map((_, i) => (
+            <button
+              key={i}
+              onClick={() => setCurrent(i)}
+              aria-label={`Slide ${i + 1}`}
+              className="transition-all duration-200"
+              style={{
+                width: i === current ? 16 : 6,
+                height: 6,
+                borderRadius: 3,
+                background: i === current ? "rgba(255,255,255,0.85)" : "rgba(255,255,255,0.30)",
+              }}
+            />
+          ))}
+        </div>
+      )}
+
+      {/* Zoom hint for images */}
+      {item.type === "image" && (
+        <div
+          className="absolute top-2 right-2 px-1.5 py-0.5 rounded text-[9px] font-mono text-white/40 z-10 pointer-events-none"
+          style={{ background: "rgba(0,0,0,0.4)" }}
+        >
+          tap to expand
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ─── Lightbox ─────────────────────────────────────────────────────────────────
+
+function Lightbox({ src, alt, onClose }: { src: string; alt?: string; onClose: () => void }) {
+  const [expanded, setExpanded] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  // Close on Escape
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const toggleExpanded = useCallback(() => {
+    if (!expanded && imgRef.current?.requestFullscreen) {
+      imgRef.current.requestFullscreen().catch(() => setExpanded(true));
+    } else {
+      if (document.fullscreenElement) {
+        document.exitFullscreen().catch(() => {});
+      }
+      setExpanded(false);
+    }
+  }, [expanded]);
+
+  // Sync expanded state with browser fullscreen changes
+  useEffect(() => {
+    const onFsChange = () => {
+      if (!document.fullscreenElement) setExpanded(false);
+    };
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  return (
+    <div
+      className="fixed inset-0 z-[200] flex items-center justify-center"
+      style={{ background: "rgba(0,0,0,0.88)", backdropFilter: "blur(8px)" }}
+      onClick={onClose}
+    >
+      <div
+        className="relative flex items-center justify-center"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <img
+          ref={imgRef}
+          src={src}
+          alt={alt ?? ""}
+          className="block object-contain rounded-lg"
+          style={{
+            maxWidth: "90vw",
+            maxHeight: "88vh",
+            boxShadow: "0 24px 80px rgba(0,0,0,0.8)",
+          }}
+          draggable={false}
+        />
+
+        {/* Controls top-right */}
+        <div className="absolute top-3 right-3 flex items-center gap-2">
+          {/* Fullscreen toggle */}
+          <button
+            onClick={toggleExpanded}
+            className="w-8 h-8 rounded-full flex items-center justify-center transition-colors"
+            style={{ background: "rgba(0,0,0,0.55)", border: "1px solid rgba(255,255,255,0.14)" }}
+            title="Full screen"
+            aria-label="Toggle fullscreen"
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-white/70">
+              <polyline points="15 3 21 3 21 9" />
+              <polyline points="9 21 3 21 3 15" />
+              <line x1="21" y1="3" x2="14" y2="10" />
+              <line x1="3" y1="21" x2="10" y2="14" />
+            </svg>
+          </button>
+
+          {/* Close */}
+          <button
+            onClick={onClose}
+            className="w-8 h-8 rounded-full flex items-center justify-center transition-colors text-white/70 hover:text-white text-lg leading-none"
+            style={{ background: "rgba(0,0,0,0.55)", border: "1px solid rgba(255,255,255,0.14)" }}
+            aria-label="Close"
+          >
+            &times;
+          </button>
+        </div>
+
+        {/* Caption */}
+        {alt && (
+          <div
+            className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3 py-1 rounded text-[11px] font-mono text-white/60 whitespace-nowrap"
+            style={{ background: "rgba(0,0,0,0.5)" }}
+          >
+            {alt}
+          </div>
         )}
       </div>
     </div>
   );
 }
 
-/** Simple markdown renderer — handles headings, paragraphs, lists, bold */
+// ─── Markdown renderer ────────────────────────────────────────────────────────
+
 function MarkdownContent({ content }: { content: string }) {
   const lines = content.split("\n");
   const elements: React.ReactNode[] = [];
@@ -192,7 +418,6 @@ function MarkdownContent({ content }: { content: string }) {
   return <>{elements}</>;
 }
 
-/** Format inline markdown: **bold** */
 function formatInline(text: string): React.ReactNode {
   const parts = text.split(/(\*\*[^*]+\*\*)/g);
   return parts.map((part, i) => {
