@@ -6,6 +6,9 @@ tags: [questions, general, contact, tools, availability]
 
 # Frequently Asked Questions
 
+## Can I see your resume or CV?
+Yes — Clint's resume is available as a PDF download at /clint-mcmanaman-cv-2025.pdf. When a user asks to see the resume or CV, always include a "link" attachment: { "type": "link", "url": "/clint-mcmanaman-cv-2025.pdf", "title": "Clint McManaman — CV 2025", "description": "Download resume as PDF" }
+
 ## What tools do you use?
 Figma, FigJam, Webflow, Framer, Rive, Spline for design and prototyping. Storybook and Design Tokens for design systems. Adobe Suite for production work. GPT and Diffusion Model workflows for AI-assisted creative tooling. HTML/CSS fundamentals and prototyping in code/no-code tools.
 

@@ -65,43 +65,53 @@ export function AttachmentCard({ attachment, onOpenCaseStudy }: AttachmentCardPr
         </button>
       );
 
-    case "link":
+    case "link": {
+      const isPdf = attachment.url.toLowerCase().endsWith(".pdf");
       return (
         <a
           href={attachment.url}
           target="_blank"
           rel="noopener noreferrer"
-          className="mt-2 flex items-start gap-3 p-3 rounded-lg bg-white/[0.05] border border-white/[0.08] hover:bg-white/[0.08] hover:border-white/[0.15] transition-all duration-200 group"
+          {...(isPdf ? { download: true } : {})}
+          className="mt-2 flex items-center gap-3 p-3 rounded-lg bg-sky-500/10 border border-sky-500/20 hover:bg-sky-500/15 hover:border-sky-500/30 transition-all duration-200 group"
         >
-          <div className="flex-1 min-w-0">
-            {attachment.title && (
-              <p className="text-sm text-white/80 group-hover:text-white truncate">
-                {attachment.title}
-              </p>
-            )}
-            {attachment.description && (
-              <p className="text-xs text-white/40 mt-0.5 line-clamp-2">
-                {attachment.description}
-              </p>
-            )}
-            <p className="text-xs text-white/25 mt-1 truncate">
-              {attachment.url}
-            </p>
-          </div>
           <svg
             viewBox="0 0 24 24"
             fill="none"
-            className="w-4 h-4 text-white/30 group-hover:text-white/60 flex-shrink-0 mt-0.5"
+            className="w-4 h-4 text-sky-400 flex-shrink-0"
             stroke="currentColor"
             strokeWidth="2"
             strokeLinecap="round"
             strokeLinejoin="round"
           >
-            <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
-            <polyline points="15 3 21 3 21 9" />
-            <line x1="10" y1="14" x2="21" y2="3" />
+            {isPdf ? (
+              <>
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </>
+            ) : (
+              <>
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+                <polyline points="15 3 21 3 21 9" />
+                <line x1="10" y1="14" x2="21" y2="3" />
+              </>
+            )}
           </svg>
+          <div className="flex-1 min-w-0">
+            {attachment.title && (
+              <p className="text-sm text-sky-300 group-hover:text-sky-200 font-medium truncate">
+                {attachment.title}
+              </p>
+            )}
+            {attachment.description && (
+              <p className="text-xs text-white/40 mt-0.5 truncate">
+                {attachment.description}
+              </p>
+            )}
+          </div>
         </a>
       );
+    }
   }
 }

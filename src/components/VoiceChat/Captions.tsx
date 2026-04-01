@@ -636,6 +636,24 @@ function CaptionEntry({ message, typewriter, audioDuration, onProgress, onOpenCa
         </button>
       ))}
 
+      {message.attachments?.filter((a) => a.type === "link").map((att, i) => (
+        <a
+          key={`link-${i}`}
+          href={att.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          {...(att.url.toLowerCase().endsWith(".pdf") ? { download: true } : {})}
+          className="mt-1.5 text-[11px] font-mono text-sky-400/80 hover:text-sky-300 transition-colors flex items-center gap-1 block"
+        >
+          <svg viewBox="0 0 24 24" fill="none" className="w-3 h-3 shrink-0" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+            <polyline points="7 10 12 15 17 10" />
+            <line x1="12" y1="15" x2="12" y2="3" />
+          </svg>
+          {att.title ?? "Download"}
+        </a>
+      ))}
+
       {message.attachments?.filter((a) => a.type === "youtube").map((att, i) => (
         <button
           key={`yt-${i}`}

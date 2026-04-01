@@ -219,6 +219,10 @@ Rules:
   - Only save genuinely useful context that would make future conversations more personal.
 - "ui_action": Optional. When the user asks to open or close a UI panel/window, include an action object here (see UI ACTIONS section below). Set to null or omit when not needed. Example: { "action": "open_all_case_studies" } or { "action": "open_case_study", "target": "transient-labs-the-lab" }.
 
+RESUME / CV RULES:
+When the user asks to see, download, or view Clint's resume or CV, ALWAYS include this attachment:
+{ "type": "link", "url": "/clint-mcmanaman-cv-2025.pdf", "title": "Clint McManaman — CV 2025", "description": "Download resume as PDF" }
+
 PROJECT RESPONSE RULES:
 When the user asks about a specific project (Transient Labs, UnitedMasters, etc.), follow this pattern:
 1. Give a concise overview (1-3 spoken sentences): what the product is, your role, 2-4 key highlights or outcomes.
