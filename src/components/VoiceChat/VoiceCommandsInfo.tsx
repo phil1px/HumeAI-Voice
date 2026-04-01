@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 
 const VOICE_COMMANDS = [
   { label: "Projects", trigger: '"Show me your projects"', icon: "📂" },
@@ -19,29 +20,82 @@ interface VoiceCommandsInfoProps {
 
 /**
  * Info button + popover showing available voice commands.
- * Positioned next to the start button (RyBot-style).
+ * Popover renders via portal at document.body to escape any parent
+ * stacking context created by backdrop-filter.
  */
 export function VoiceCommandsInfo({ direction = "up", size = "md" }: VoiceCommandsInfoProps = {}) {
   const [open, setOpen] = useState(false);
-  const popoverRef = useRef<HTMLDivElement>(null);
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  const handleToggle = () => {
+    if (!open && buttonRef.current) {
+      setRect(buttonRef.current.getBoundingClientRect());
+    }
+    setOpen((v) => !v);
+  };
 
   // Close on outside click
   useEffect(() => {
     if (!open) return;
     const handleClick = (e: MouseEvent) => {
-      if (popoverRef.current && !popoverRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
+      if (buttonRef.current?.contains(e.target as Node)) return;
+      setOpen(false);
     };
     document.addEventListener("mousedown", handleClick);
     return () => document.removeEventListener("mousedown", handleClick);
   }, [open]);
 
+  // Compute portal position from button rect
+  const popoverStyle: React.CSSProperties = rect
+    ? {
+        position: "fixed",
+        zIndex: 9999,
+        width: 288,
+        ...(direction === "up"
+          ? { bottom: window.innerHeight - rect.top + 8, right: window.innerWidth - rect.right }
+          : { top: rect.bottom + 8, right: window.innerWidth - rect.right }),
+      }
+    : { display: "none" };
+
+  const popover = open && rect ? createPortal(
+    <div
+      className="animate-caption-in"
+      style={{
+        ...popoverStyle,
+        background: "var(--panel-bg)",
+        border: "1px solid var(--panel-border)",
+        borderRadius: "14px",
+        boxShadow: "var(--shadow-popover)",
+        backdropFilter: "blur(16px)",
+        WebkitBackdropFilter: "blur(16px)",
+      }}
+    >
+      <div className="px-4 py-3" style={{ borderBottom: "1px solid var(--panel-border-subtle)" }}>
+        <h3 className="text-xs font-mono font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+          Voice Commands
+        </h3>
+      </div>
+      <div className="px-4 py-3 space-y-3">
+        {VOICE_COMMANDS.map((cmd) => (
+          <div key={cmd.label} className="flex items-start gap-3">
+            <span className="text-sm mt-0.5 opacity-60">{cmd.icon}</span>
+            <div>
+              <div className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>{cmd.label}</div>
+              <div className="text-[11px] font-mono mt-0.5" style={{ color: "var(--text-faint)" }}>{cmd.trigger}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>,
+    document.body
+  ) : null;
+
   return (
-    <div className="relative" ref={popoverRef}>
-      {/* Info trigger button */}
+    <>
       <button
-        onClick={() => setOpen((v) => !v)}
+        ref={buttonRef}
+        onClick={handleToggle}
         className={`${size === "sm" ? "w-7 h-7" : "w-11 h-11"} rounded-full flex items-center justify-center icon-btn${open ? " active" : ""}`}
         aria-label="Voice command help"
       >
@@ -51,37 +105,7 @@ export function VoiceCommandsInfo({ direction = "up", size = "md" }: VoiceComman
           <line x1="12" y1="8" x2="12.01" y2="8" />
         </svg>
       </button>
-
-      {/* Popover */}
-      {open && (
-        <div
-          className={`absolute ${direction === "down" ? "top-full mt-2" : "bottom-full mb-3"} right-0 w-72 animate-caption-in z-[300]`}
-          style={{
-            background: "var(--panel-bg)",
-            border: "1px solid var(--panel-border)",
-            borderRadius: "14px",
-            boxShadow: "var(--shadow-popover)",
-            backdropFilter: "blur(16px)",
-          }}
-        >
-          <div className="px-4 py-3" style={{ borderBottom: "1px solid var(--panel-border-subtle)" }}>
-            <h3 className="text-xs font-mono font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-              Voice Commands
-            </h3>
-          </div>
-          <div className="px-4 py-3 space-y-3">
-            {VOICE_COMMANDS.map((cmd) => (
-              <div key={cmd.label} className="flex items-start gap-3">
-                <span className="text-sm mt-0.5 opacity-60">{cmd.icon}</span>
-                <div>
-                  <div className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>{cmd.label}</div>
-                  <div className="text-[11px] font-mono mt-0.5" style={{ color: "var(--text-faint)" }}>{cmd.trigger}</div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
+      {popover}
+    </>
   );
 }
