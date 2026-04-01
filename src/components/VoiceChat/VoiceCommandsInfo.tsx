@@ -10,11 +10,18 @@ const VOICE_COMMANDS = [
   { label: "End Call", trigger: '"Hang up" or "End call"', icon: "📞" },
 ];
 
+interface VoiceCommandsInfoProps {
+  /** "up" = popover opens above button (default), "down" = opens below */
+  direction?: "up" | "down";
+  /** Button size variant */
+  size?: "sm" | "md";
+}
+
 /**
  * Info button + popover showing available voice commands.
  * Positioned next to the start button (RyBot-style).
  */
-export function VoiceCommandsInfo() {
+export function VoiceCommandsInfo({ direction = "up", size = "md" }: VoiceCommandsInfoProps = {}) {
   const [open, setOpen] = useState(false);
   const popoverRef = useRef<HTMLDivElement>(null);
 
@@ -35,10 +42,10 @@ export function VoiceCommandsInfo() {
       {/* Info trigger button */}
       <button
         onClick={() => setOpen((v) => !v)}
-        className={`w-11 h-11 rounded-full flex items-center justify-center icon-btn${open ? " active" : ""}`}
+        className={`${size === "sm" ? "w-7 h-7" : "w-11 h-11"} rounded-full flex items-center justify-center icon-btn${open ? " active" : ""}`}
         aria-label="Voice command help"
       >
-        <svg viewBox="0 0 24 24" fill="none" className="w-4.5 h-4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <svg viewBox="0 0 24 24" fill="none" className={size === "sm" ? "w-3.5 h-3.5" : "w-4.5 h-4.5"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <circle cx="12" cy="12" r="10" />
           <line x1="12" y1="16" x2="12" y2="12" />
           <line x1="12" y1="8" x2="12.01" y2="8" />
@@ -48,7 +55,7 @@ export function VoiceCommandsInfo() {
       {/* Popover */}
       {open && (
         <div
-          className="absolute bottom-full mb-3 right-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2 w-72 animate-caption-in z-50"
+          className={`absolute ${direction === "down" ? "top-full mt-2" : "bottom-full mb-3"} right-0 w-72 animate-caption-in z-50`}
           style={{
             background: "var(--panel-bg)",
             border: "1px solid var(--panel-border)",

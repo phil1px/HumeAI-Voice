@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 import type { Message } from "@/hooks/useConversation";
+import { VoiceCommandsInfo } from "./VoiceCommandsInfo";
 
 interface CaptionsProps {
   messages: Message[];
@@ -26,6 +27,10 @@ interface CaptionsProps {
   audioDuration?: number;
   /** When true, ClintOS is playing TTS audio — pause SpeechRecognition to prevent feedback loop */
   isAudioPlaying?: boolean;
+  /** Toggle the memory graph window */
+  onToggleMemoryGraph?: () => void;
+  /** Whether memory graph is currently open (for active state) */
+  memoryGraphOpen?: boolean;
 }
 
 /**
@@ -33,7 +38,7 @@ interface CaptionsProps {
  * Shows conversation transcript with speaker labels.
  * The latest message types out with a typewriter animation.
  */
-export function Captions({ messages, isVisible, isThinking, isListening, onStop, onClose, onOpenCaseStudy, onOpenYouTube, suggestions, onSelectSuggestion, voiceMode, onUnmuteEVIMic, onMuteEVIMic, micFftData, audioDuration, isAudioPlaying }: CaptionsProps) {
+export function Captions({ messages, isVisible, isThinking, isListening, onStop, onClose, onOpenCaseStudy, onOpenYouTube, suggestions, onSelectSuggestion, voiceMode, onUnmuteEVIMic, onMuteEVIMic, micFftData, audioDuration, isAudioPlaying, onToggleMemoryGraph, memoryGraphOpen }: CaptionsProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [inputValue, setInputValue] = useState("");
 
@@ -328,28 +333,53 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
         borderRadius: "12px",
         boxShadow: "var(--shadow-panel)",
         backdropFilter: "blur(16px)",
-        overflow: "hidden",
       }}
     >
       {/* Header */}
       <div
-        className="flex justify-between items-center px-4 py-2.5"
+        className="relative flex justify-between items-center px-4 py-2.5 overflow-hidden"
         style={{
           borderBottom: "1px solid var(--panel-border-subtle)",
           background: "var(--panel-header-bg)",
+          borderRadius: "12px 12px 0 0",
         }}
       >
         <span className="text-[10px] font-mono font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
           Clint_OS
         </span>
-        <button
-          onClick={onClose}
-          className="transition-colors text-sm leading-none p-1"
-          style={{ color: "var(--text-faint)" }}
-          aria-label="Close captions"
-        >
-          &times;
-        </button>
+        <div className="flex items-center gap-1">
+          {/* Memory graph toggle */}
+          {onToggleMemoryGraph && (
+            <button
+              onClick={onToggleMemoryGraph}
+              className={`w-7 h-7 rounded-full flex items-center justify-center icon-btn${memoryGraphOpen ? " active" : ""}`}
+              aria-label="Memory Graph"
+              title="Memory Graph"
+            >
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <circle cx="6" cy="6" r="3" />
+                <circle cx="18" cy="6" r="3" />
+                <circle cx="6" cy="18" r="3" />
+                <circle cx="18" cy="18" r="3" />
+                <line x1="8.5" y1="7.5" x2="15.5" y2="16.5" />
+                <line x1="15.5" y1="7.5" x2="8.5" y2="16.5" />
+              </svg>
+            </button>
+          )}
+
+          {/* Info / voice commands */}
+          <VoiceCommandsInfo direction="down" size="sm" />
+
+          {/* Close */}
+          <button
+            onClick={onClose}
+            className="transition-colors text-sm leading-none p-1 w-7 h-7 flex items-center justify-center rounded-full icon-btn"
+            style={{ color: "var(--text-faint)" }}
+            aria-label="Close captions"
+          >
+            &times;
+          </button>
+        </div>
       </div>
 
       {/* Captions content */}

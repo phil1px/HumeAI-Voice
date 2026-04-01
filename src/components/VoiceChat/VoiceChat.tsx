@@ -974,6 +974,8 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
               micFftData={micFftData}
               audioDuration={currentAudioDuration}
               isAudioPlaying={state === "speaking" || isPlaying}
+              onToggleMemoryGraph={() => setShowMemoryGraph((v) => !v)}
+              memoryGraphOpen={showMemoryGraph}
             />
           </div>
         )}
