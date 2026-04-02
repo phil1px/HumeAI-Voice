@@ -148,7 +148,10 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
     waveformRafRef.current = requestAnimationFrame(draw);
 
     return () => cancelAnimationFrame(waveformRafRef.current);
-  }, [micOn, voiceMode, micFftData]);
+    // micFftData intentionally excluded: draw loop reads it via micFftRef (always current).
+    // Including it would restart the RAF every time EVI sends new data (every render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [micOn, voiceMode]);
 
   // Start mic stream for waveform visualization (non-EVI mode)
   const startMicStream = useCallback(async () => {
