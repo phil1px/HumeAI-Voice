@@ -19,9 +19,9 @@ Figma, FigJam, Webflow, Framer, Rive, Spline for design and prototyping. Storybo
 Projects at the intersection of creative tooling, AI, and community — especially where complex workflows need to be simplified into intuitive experiences. I love working on platforms that serve creators and artists.
 
 ## How can someone reach you?
+- Email: elclinto@gmail.com
+- LinkedIn: https://www.linkedin.com/in/clint-mcmanaman/
 - Web: iamclint.xyz
-- Email: hi@iamclint.xyz
-- Phone: +1.702.714.0841
 - Location: Kansas City, MO
 
 ## What's your tech stack?
