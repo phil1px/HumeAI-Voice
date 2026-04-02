@@ -96,7 +96,9 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
 
     const analyser = analyserRef.current;
 
-    const localDataArray = analyser ? new Uint8Array(analyser.frequencyBinCount) : null;
+    // Use time-domain (oscilloscope) data so ALL bars react to speech,
+    // not just the low-frequency bins that frequency data would show.
+    const localDataArray = analyser ? new Uint8Array(analyser.fftSize) : null;
     const BAR_W = 3;
     const GAP = 2;
     const H = canvas.height;
@@ -111,11 +113,11 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
       ctx.clearRect(0, 0, totalWidth, H);
 
       const eviFft = micFftRef.current;
-      const hasLocalData = analyser && localDataArray;
+      const hasLocalData = !!(analyser && localDataArray);
       const hasEVIData = !hasLocalData && voiceMode && eviFft.length > 0;
 
       if (hasLocalData) {
-        analyser.getByteFrequencyData(localDataArray!);
+        analyser.getByteTimeDomainData(localDataArray!);
       }
 
       const step = hasEVIData
@@ -129,7 +131,8 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
         if (hasEVIData) {
           val = eviFft[i * step] ?? 0;
         } else if (hasLocalData) {
-          val = (localDataArray![i * step] ?? 0) / 255;
+          // Time-domain: 128 = silence, deviation = amplitude
+          val = Math.abs((localDataArray![i * step] ?? 128) - 128) / 128;
         }
         // Idle: subtle flat bars; active: taller bars
         const idleH = 3;
@@ -168,7 +171,7 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
       micStreamRef.current = stream;
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 128;
+      analyser.fftSize = 256;
       source.connect(analyser);
       analyserRef.current = analyser;
       setAnalyserReady(true);
