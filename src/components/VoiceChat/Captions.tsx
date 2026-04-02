@@ -154,6 +154,9 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
       return;
     }
     try {
+      // Create AudioContext synchronously before any awaits so it is created
+      // in the user-gesture context (required on iOS Safari to start un-suspended).
+      const audioCtx = new AudioContext();
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: {
           echoCancellation: true,
@@ -161,9 +164,8 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
           autoGainControl: true,
         },
       });
-      micStreamRef.current = stream;
-      const audioCtx = new AudioContext();
       if (audioCtx.state === "suspended") await audioCtx.resume();
+      micStreamRef.current = stream;
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 128;
