@@ -76,6 +76,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   const [openYouTubeVideos, setOpenYouTubeVideos] = useState<Array<{ id: string; videoId: string; title: string }>>([]);
   const [showMemoryGraph, setShowMemoryGraph] = useState(false);
   const [currentAudioDuration, setCurrentAudioDuration] = useState<number | undefined>(undefined);
+  const [currentPlaybackRate, setCurrentPlaybackRate] = useState(1.0);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Session ID for pending actions polling.
   // Must match what the proxy uses. When EVI calls /chat/completions,
@@ -451,11 +452,17 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
           // Preload audio completely before starting anything
           const preloaded = await preloadAudio(audioData.audio, audioData.format);
           if (preloaded) {
+            // Sync video playback rate to speech pace
+            const BASELINE_CHARS_PER_SEC = 15;
+            const charsPerSec = replyText.length / preloaded.duration;
+            const rate = Math.max(0.75, Math.min(1.5, charsPerSec / BASELINE_CHARS_PER_SEC));
+            setCurrentPlaybackRate(rate);
+
             // Fire all three simultaneously:
             setCurrentAudioDuration(preloaded.duration); // 1. Set duration for typewriter sync
             setVisibleMessageCount(allMessages.length + 1); // 2. Reveal caption (typewriter starts)
             startSpeaking(); // 3. Switch video to talking
-            playPreloadedAudio(preloaded.audio).then(() => goIdle()); // 4. Play audio (already buffered)
+            playPreloadedAudio(preloaded.audio).then(() => { goIdle(); setCurrentPlaybackRate(1.0); }); // 4. Play audio (already buffered)
           } else {
             setVisibleMessageCount(allMessages.length + 1);
             startSpeaking();
@@ -897,7 +904,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       <ThemeToggle />
       {/* VideoHead + controls grouped together, centered as a unit */}
       <div className="flex flex-col items-center">
-        <VideoHead activeClip={activeClip} size={480}>
+        <VideoHead activeClip={activeClip} size={480} playbackRate={currentPlaybackRate}>
           <AudioReactiveOverlay
             analysis={analysis}
             isPlaying={isPlaying}

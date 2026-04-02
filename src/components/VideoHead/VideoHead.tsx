@@ -18,6 +18,8 @@ interface VideoHeadProps {
   activeClip: VideoClip;
   /** Size of the video display (width & height in px) */
   size?: number;
+  /** Playback rate for both video layers (default 1.0). Synced to speech pace. */
+  playbackRate?: number;
   /** Optional overlay (e.g., audio-reactive effects) rendered on top */
   children?: React.ReactNode;
 }
@@ -55,7 +57,7 @@ function safePlay(video: HTMLVideoElement) {
  * Uses two stacked <video> elements — the outgoing clip fades out while
  * the incoming clip fades in, giving a smooth ~400ms blend.
  */
-export function VideoHead({ activeClip, size = 480, children }: VideoHeadProps) {
+export function VideoHead({ activeClip, size = 480, playbackRate, children }: VideoHeadProps) {
   const videoARef = useRef<HTMLVideoElement>(null);
   const videoBRef = useRef<HTMLVideoElement>(null);
 
@@ -132,6 +134,13 @@ export function VideoHead({ activeClip, size = 480, children }: VideoHeadProps) 
       startCrossfade(activeClip);
     }
   }, [activeClip, startCrossfade]);
+
+  // Apply playback rate to both layers whenever it changes
+  useEffect(() => {
+    const rate = playbackRate ?? 1.0;
+    if (videoARef.current) videoARef.current.playbackRate = rate;
+    if (videoBRef.current) videoBRef.current.playbackRate = rate;
+  }, [playbackRate]);
 
   // Auto-play on mount
   useEffect(() => {
