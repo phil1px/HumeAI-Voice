@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { retrieveContext, formatContext, retrieveUserContext } from "../services/rag.js";
 import { buildSystemPrompt, UI_ACTIONS_PROMPT } from "../services/prompt-builder.js";
-import { callClaude, parseClaudeJson } from "../services/claude.js";
+import { callClaudeStream, parseClaudeJson } from "../services/claude.js";
 import {
   checkRateLimit,
   checkSessionLimit,
@@ -91,8 +91,28 @@ router.post("/text-chat", async (req: Request, res: Response) => {
     }
     messages.push({ role: "user", content: message });
 
-    // Call Claude
-    const responseText = await callClaude(systemPrompt, messages);
+    // Switch to SSE streaming
+    res.setHeader("Content-Type", "text/event-stream");
+    res.setHeader("Cache-Control", "no-cache");
+    res.setHeader("Connection", "keep-alive");
+    res.flushHeaders();
+
+    const writeDelta = (text: string) => {
+      res.write(`data: ${JSON.stringify({ type: "delta", text })}\n\n`);
+    };
+
+    // Stream Claude response
+    let responseText: string;
+    try {
+      responseText = await callClaudeStream(systemPrompt, messages, writeDelta);
+    } catch (err) {
+      console.error("[text-chat] Claude stream error:", err);
+      res.write(
+        `data: ${JSON.stringify({ type: "error", message: "Something went wrong. Please try again." })}\n\n`
+      );
+      res.end();
+      return;
+    }
 
     // Parse JSON response
     let parsed: Record<string, unknown>;
@@ -122,8 +142,6 @@ router.post("/text-chat", async (req: Request, res: Response) => {
         type: string;
       }>) {
         if (!mem.content) continue;
-        // Store all user memories in the same container — Supermemory's profile()
-        // API automatically extracts static vs dynamic facts
         const containerTag = `user_${userId}`;
         addPendingMemory(sessionId, mem.content, containerTag);
       }
@@ -167,7 +185,8 @@ router.post("/text-chat", async (req: Request, res: Response) => {
       })
     );
 
-    res.json({
+    // Emit done event with full parsed response
+    const finalResponse = {
       reply_text: replyText,
       tone,
       scene,
@@ -175,10 +194,20 @@ router.post("/text-chat", async (req: Request, res: Response) => {
       safety_reason: parsed.safety_reason ?? null,
       attachments,
       ...(validatedAction ? { ui_action: validatedAction } : {}),
-    });
+    };
+
+    res.write(`data: ${JSON.stringify({ type: "done", response: finalResponse })}\n\n`);
+    res.end();
   } catch (error) {
     console.error("text-chat error:", error);
-    res.status(500).json({ error: "Something went wrong. Please try again." });
+    if (!res.headersSent) {
+      res.status(500).json({ error: "Something went wrong. Please try again." });
+    } else {
+      res.write(
+        `data: ${JSON.stringify({ type: "error", message: "Something went wrong. Please try again." })}\n\n`
+      );
+      res.end();
+    }
   }
 });
 

@@ -7,6 +7,8 @@ export interface Message {
   role: "user" | "assistant";
   content: string;
   attachments?: Attachment[];
+  /** True while the assistant message is still being streamed in */
+  isStreaming?: boolean;
 }
 
 interface ConversationState {
@@ -37,7 +39,7 @@ function getOrCreateUserId(): string {
 
 /**
  * Hook that manages conversation state and API calls.
- * Text fallback path: sends to Railway proxy /text-chat.
+ * Text fallback path: sends to Railway proxy /text-chat (SSE streaming).
  * Voice path: messages are injected externally via addMessage().
  */
 export function useConversation(): ConversationState {
@@ -96,27 +98,116 @@ export function useConversation(): ConversationState {
           );
         }
 
-        const data: ConversationResponse = await res!.json();
+        const isSSE = res!.headers.get("content-type")?.includes("text/event-stream");
 
-        setMessages((prev) => [
-          ...prev,
-          {
-            role: "assistant",
-            content: data.reply_text,
-            ...(data.attachments?.length ? { attachments: data.attachments } : {}),
-          },
-        ]);
-        setLastResponse(data);
+        if (isSSE && res!.body) {
+          // Add a streaming placeholder assistant message
+          setMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: "", isStreaming: true },
+          ]);
+
+          const reader = res!.body!.getReader();
+          const decoder = new TextDecoder();
+          let buf = "";
+          let streamComplete = false;
+
+          while (!streamComplete) {
+            if (controller.signal.aborted) return;
+            const { done, value } = await reader.read();
+            if (done) break;
+
+            buf += decoder.decode(value, { stream: true });
+            const lines = buf.split("\n");
+            buf = lines.pop() ?? "";
+
+            for (const line of lines) {
+              if (!line.startsWith("data: ")) continue;
+              const json = line.slice(6).trim();
+              if (!json) continue;
+
+              let event: { type: string; text?: string; response?: ConversationResponse; message?: string };
+              try {
+                event = JSON.parse(json);
+              } catch {
+                continue;
+              }
+
+              if (event.type === "delta" && typeof event.text === "string") {
+                const delta = event.text;
+                setMessages((prev) => {
+                  const msgs = [...prev];
+                  const last = msgs[msgs.length - 1];
+                  if (last?.role === "assistant" && last.isStreaming) {
+                    msgs[msgs.length - 1] = {
+                      ...last,
+                      content: last.content + delta,
+                    };
+                  }
+                  return msgs;
+                });
+              } else if (event.type === "done" && event.response) {
+                const data = event.response;
+                setMessages((prev) => {
+                  const msgs = [...prev];
+                  const last = msgs[msgs.length - 1];
+                  if (last?.role === "assistant") {
+                    msgs[msgs.length - 1] = {
+                      role: "assistant",
+                      content: data.reply_text,
+                      isStreaming: false,
+                      ...(data.attachments?.length
+                        ? { attachments: data.attachments }
+                        : {}),
+                    };
+                  }
+                  return msgs;
+                });
+                setLastResponse(data);
+                streamComplete = true;
+              } else if (event.type === "error") {
+                throw new Error(event.message ?? "Stream error");
+              }
+            }
+          }
+        } else {
+          // JSON fallback (local API route or session soft-limit message)
+          const data: ConversationResponse = await res!.json();
+          setMessages((prev) => [
+            ...prev,
+            {
+              role: "assistant",
+              content: data.reply_text,
+              isStreaming: false,
+              ...(data.attachments?.length ? { attachments: data.attachments } : {}),
+            },
+          ]);
+          setLastResponse(data);
+        }
       } catch (error) {
         // Ignore abort errors — these are intentional cancellations
         if (error instanceof Error && error.name === "AbortError") return;
         console.error("Conversation error:", error);
-        const fallback =
-          "I'm having a bit of trouble right now. Try asking me again in a moment.";
-        setMessages((prev) => [
-          ...prev,
-          { role: "assistant", content: fallback },
-        ]);
+
+        // Remove the streaming placeholder (if any) and show fallback
+        setMessages((prev) => {
+          const msgs = [...prev];
+          if (msgs[msgs.length - 1]?.isStreaming) {
+            msgs[msgs.length - 1] = {
+              role: "assistant",
+              content: "I'm having a bit of trouble right now. Try asking me again in a moment.",
+              isStreaming: false,
+            };
+            return msgs;
+          }
+          return [
+            ...prev,
+            {
+              role: "assistant",
+              content: "I'm having a bit of trouble right now. Try asking me again in a moment.",
+            },
+          ];
+        });
       } finally {
         setIsLoading(false);
       }
@@ -128,6 +219,14 @@ export function useConversation(): ConversationState {
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setIsLoading(false);
+    // Clear any in-progress streaming message
+    setMessages((prev) => {
+      const last = prev[prev.length - 1];
+      if (last?.isStreaming) {
+        return prev.slice(0, -1);
+      }
+      return prev;
+    });
   }, []);
 
   const resetConversation = useCallback(() => {

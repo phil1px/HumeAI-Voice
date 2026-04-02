@@ -578,9 +578,14 @@ function CaptionEntry({ message, typewriter, audioDuration, onProgress, onOpenCa
   useEffect(() => {
     if (message.content !== contentRef.current) {
       contentRef.current = message.content;
-      setDisplayedChars(typewriter ? 0 : message.content.length);
+      if (message.isStreaming) {
+        // During streaming, always show all received chars — the stream IS the animation
+        setDisplayedChars(message.content.length);
+      } else {
+        setDisplayedChars(typewriter ? 0 : message.content.length);
+      }
     }
-  }, [message.content, typewriter]);
+  }, [message.content, message.isStreaming, typewriter]);
 
   const speedRef = useRef<{ intervalMs: number; charsPerTick: number }>({ intervalMs: 30, charsPerTick: 2 });
 
@@ -650,7 +655,7 @@ function CaptionEntry({ message, typewriter, audioDuration, onProgress, onOpenCa
       </div>
       <p className="text-[13px] font-mono leading-relaxed" style={{ color: "var(--text-primary)" }}>
         {visibleText}
-        {typewriter && displayedChars < message.content.length && (
+        {!message.isStreaming && typewriter && displayedChars < message.content.length && (
           <span className="animate-pulse text-white/40">|</span>
         )}
       </p>

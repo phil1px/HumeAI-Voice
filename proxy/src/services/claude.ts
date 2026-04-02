@@ -14,6 +14,8 @@ export interface ClaudeMessage {
   content: string;
 }
 
+const MODEL = "claude-haiku-4-5-20251001";
+
 /**
  * Call Claude and return the full text response.
  * Retries on transient errors (500, 503, 529).
@@ -26,7 +28,7 @@ export async function callClaude(
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     try {
       const response = await getClient().messages.create({
-        model: "claude-sonnet-4-20250514",
+        model: MODEL,
         max_tokens: 1024,
         system: systemPrompt,
         messages,
@@ -47,6 +49,82 @@ export async function callClaude(
     }
   }
   throw new Error("Unreachable");
+}
+
+/**
+ * Stream a Claude response, calling onDelta for each reply_text character as it arrives.
+ * Returns the full raw response text when the stream completes.
+ *
+ * Uses a state machine to extract reply_text from the streaming JSON:
+ *   searching → looks for the `"reply_text":"` marker
+ *   in_reply  → emits characters until an unescaped closing quote
+ *   done      → just accumulates remaining text
+ */
+export async function callClaudeStream(
+  systemPrompt: string,
+  messages: ClaudeMessage[],
+  onDelta: (text: string) => void
+): Promise<string> {
+  const stream = getClient().messages.stream({
+    model: MODEL,
+    max_tokens: 1024,
+    system: systemPrompt,
+    messages,
+  });
+
+  let fullText = "";
+
+  const MARKER = '"reply_text":"';
+  let state: "searching" | "in_reply" | "done" = "searching";
+  // Sliding window used to detect the marker without missing cross-chunk boundaries
+  let markerBuf = "";
+  let escaped = false;
+
+  for await (const chunk of stream) {
+    if (
+      chunk.type === "content_block_delta" &&
+      chunk.delta.type === "text_delta"
+    ) {
+      const text = chunk.delta.text;
+      fullText += text;
+
+      for (const ch of text) {
+        if (state === "searching") {
+          markerBuf += ch;
+          // Keep only the last MARKER.length chars to avoid unbounded growth
+          if (markerBuf.length > MARKER.length) {
+            markerBuf = markerBuf.slice(markerBuf.length - MARKER.length);
+          }
+          if (markerBuf === MARKER) {
+            state = "in_reply";
+            markerBuf = "";
+          }
+        } else if (state === "in_reply") {
+          if (escaped) {
+            // Decode common JSON escape sequences for readable display
+            switch (ch) {
+              case '"':  onDelta('"');  break;
+              case "\\": onDelta("\\"); break;
+              case "n":  onDelta("\n"); break;
+              case "r":  onDelta("\r"); break;
+              case "t":  onDelta("\t"); break;
+              default:   onDelta(ch);
+            }
+            escaped = false;
+          } else if (ch === "\\") {
+            escaped = true;
+          } else if (ch === '"') {
+            state = "done";
+          } else {
+            onDelta(ch);
+          }
+        }
+        // state === "done": just accumulate fullText, no more deltas
+      }
+    }
+  }
+
+  return fullText;
 }
 
 /**
