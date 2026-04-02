@@ -111,8 +111,8 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
       ctx.clearRect(0, 0, totalWidth, H);
 
       const eviFft = micFftRef.current;
-      const hasEVIData = voiceMode && eviFft.length > 0;
-      const hasLocalData = !voiceMode && analyser && localDataArray;
+      const hasLocalData = analyser && localDataArray;
+      const hasEVIData = !hasLocalData && voiceMode && eviFft.length > 0;
 
       if (hasLocalData) {
         analyser.getByteFrequencyData(localDataArray!);
@@ -163,6 +163,7 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
       });
       micStreamRef.current = stream;
       const audioCtx = new AudioContext();
+      if (audioCtx.state === "suspended") await audioCtx.resume();
       const source = audioCtx.createMediaStreamSource(stream);
       const analyser = audioCtx.createAnalyser();
       analyser.fftSize = 128;
