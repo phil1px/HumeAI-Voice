@@ -1,19 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState, useCallback } from "react";
-import type { Message } from "@/hooks/useConversation";
 import { VoiceCommandsInfo } from "./VoiceCommandsInfo";
 
 interface CaptionsProps {
-  messages: Message[];
-  isVisible: boolean;
   isThinking?: boolean;
-  isListening?: boolean;
   onStop?: () => void;
   onClose: () => void;
-  onOpenCaseStudy?: (slug: string, title: string) => void;
-  onOpenYouTube?: (url: string, title: string) => void;
-  suggestions?: string[];
   onSelectSuggestion?: (text: string) => void;
   /** When true, EVI handles voice input — mic button controls EVI mute instead of browser SpeechRecognition */
   voiceMode?: boolean;
@@ -23,8 +16,6 @@ interface CaptionsProps {
   onMuteEVIMic?: () => void;
   /** EVI mic FFT data for waveform visualization (used when voiceMode is true) */
   micFftData?: number[];
-  /** Current audio duration in seconds for typewriter sync */
-  audioDuration?: number;
   /** When true, ClintOS is playing TTS audio — pause SpeechRecognition to prevent feedback loop */
   isAudioPlaying?: boolean;
   /** Toggle the memory graph window */
@@ -34,12 +25,10 @@ interface CaptionsProps {
 }
 
 /**
- * Live captions panel positioned above the control bar.
- * Shows conversation transcript with speaker labels.
- * The latest message types out with a typewriter animation.
+ * Composer bar — persistent input row that sits at the bottom of the active chat layout.
+ * The transcript has been extracted to TranscriptArea above this component.
  */
-export function Captions({ messages, isVisible, isThinking, isListening, onStop, onClose, onOpenCaseStudy, onOpenYouTube, suggestions, onSelectSuggestion, voiceMode, onUnmuteEVIMic, onMuteEVIMic, micFftData, audioDuration, isAudioPlaying, onToggleMemoryGraph, memoryGraphOpen }: CaptionsProps) {
-  const scrollRef = useRef<HTMLDivElement>(null);
+export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voiceMode, onUnmuteEVIMic, onMuteEVIMic, micFftData, isAudioPlaying, onToggleMemoryGraph, memoryGraphOpen }: CaptionsProps) {
   const [inputValue, setInputValue] = useState("");
 
   // Mic is either off or on (continuous listening)
@@ -68,13 +57,6 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
   // Keep refs in sync
   useEffect(() => { micOnRef.current = micOn; }, [micOn]);
   useEffect(() => { isAudioPlayingRef.current = isAudioPlaying ?? false; }, [isAudioPlaying]);
-
-  // Auto-scroll to bottom on new messages
-  useEffect(() => {
-    if (scrollRef.current) {
-      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-    }
-  }, [messages]);
 
   // Store latest micFftData in a ref so the animation loop can read it
   const micFftRef = useRef<number[]>([]);
@@ -208,8 +190,6 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     recognition.onresult = (event: any) => {
       // Double-gate: reject results while TTS is playing or recognition is suspended.
-      // This catches the race window between abort() being called and the final
-      // onresult firing with the bot's own voice.
       if (isAudioPlayingRef.current || recognitionStateRef.current !== "active") return;
 
       const results = event.results as ArrayLike<{ 0: { transcript: string }; isFinal: boolean }>;
@@ -235,9 +215,7 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
     };
 
     recognition.onend = () => {
-      // Guard against restart storms — isRestartingRef is set for 200ms around start()
       if (isRestartingRef.current) return;
-      // Only auto-restart if: mic is on, state is actively listening (not suspended or idle)
       if (micOnRef.current && recognitionStateRef.current === "active") {
         isRestartingRef.current = true;
         try {
@@ -251,7 +229,6 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
     recognition.onerror = (event: any) => {
       console.warn("[Mic] SpeechRecognition error:", event.error);
       isRestartingRef.current = false;
-      // Restart on non-fatal errors if mic is still intentionally on and in active state
       if (
         micOnRef.current &&
         recognitionStateRef.current === "active" &&
@@ -274,43 +251,34 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
     }
   }, [onSelectSuggestion, stopMicStream]);
 
-  // Handle mic button tap — toggle continuous listening on/off.
-  // Always uses browser SpeechRecognition for reliable capture regardless of EVI state.
-  // Mutes EVI's VAD while recording to prevent double-processing.
   const handleMicTap = useCallback(async () => {
     if (micOn) {
-      // Turn off — mark idle first so onend does not restart
       recognitionStateRef.current = "idle";
       isRestartingRef.current = false;
       try { recognitionRef.current?.abort(); } catch { /* ignore */ }
       recognitionRef.current = null;
       stopMicStream();
-      if (voiceMode) onUnmuteEVIMic?.(); // re-enable EVI VAD
+      if (voiceMode) onUnmuteEVIMic?.();
       setMicOn(false);
       setInputValue("");
       pendingTranscriptRef.current = "";
     } else {
-      // Turn on
-      if (voiceMode) onMuteEVIMic?.(); // prevent EVI from double-processing while we record
+      if (voiceMode) onMuteEVIMic?.();
       await startMicStream();
       startRecognition();
       setMicOn(true);
     }
   }, [micOn, voiceMode, onUnmuteEVIMic, onMuteEVIMic, startMicStream, startRecognition, stopMicStream]);
 
-  // Suspend/resume SpeechRecognition around TTS playback to prevent feedback loop.
-  // Uses abort() (immediate) rather than stop() (waits for current utterance) so the
-  // recognizer stops before any bot audio reaches the microphone.
+  // Suspend/resume SpeechRecognition around TTS playback
   useEffect(() => {
     if (isAudioPlaying) {
-      // TTS started — abort immediately and move to suspended state
       if (recognitionRef.current && recognitionStateRef.current === "active") {
         recognitionStateRef.current = "suspended";
-        isRestartingRef.current = false; // cancel any pending onend restart
+        isRestartingRef.current = false;
         try { recognitionRef.current.abort(); } catch { /* ignore */ }
       }
     } else {
-      // TTS ended — resume if mic is on and we were suspended (not intentionally idle)
       if (micOnRef.current && recognitionStateRef.current === "suspended" && recognitionRef.current) {
         recognitionStateRef.current = "active";
         try { recognitionRef.current.start(); } catch { /* ignore */ }
@@ -328,144 +296,46 @@ export function Captions({ messages, isVisible, isThinking, isListening, onStop,
     };
   }, [stopMicStream]);
 
-  if (!isVisible) return null;
-
-  const pastMessages = messages.slice(0, -1);
-  const latestMessage = messages.length > 0 ? messages[messages.length - 1] : null;
+  // Suppress unused warning — analyserReady gates waveform canvas rendering indirectly via micOn
+  void analyserReady;
 
   return (
-    <div
-      className="w-full max-w-[500px] mb-3 animate-caption-in"
-      style={{
-        background: "var(--panel-bg)",
-        border: "1px solid var(--panel-border)",
-        borderRadius: "12px",
-        boxShadow: "var(--shadow-panel)",
-        backdropFilter: "blur(16px)",
-      }}
-    >
-      {/* Header */}
-      <div
-        className="relative flex justify-between items-center px-4 py-2.5"
-        style={{
-          borderBottom: "1px solid var(--panel-border-subtle)",
-          background: "var(--panel-header-bg)",
-        }}
-      >
-        <span className="text-[10px] font-mono font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
-          Clint_OS
-        </span>
-        <div className="flex items-center gap-1">
-          {/* Memory graph toggle */}
-          {onToggleMemoryGraph && (
-            <button
-              onClick={onToggleMemoryGraph}
-              className={`w-7 h-7 rounded-full flex items-center justify-center icon-btn${memoryGraphOpen ? " active" : ""}`}
-              aria-label="Memory Graph"
-              title="Memory Graph"
-            >
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <circle cx="6" cy="6" r="3" />
-                <circle cx="18" cy="6" r="3" />
-                <circle cx="6" cy="18" r="3" />
-                <circle cx="18" cy="18" r="3" />
-                <line x1="8.5" y1="7.5" x2="15.5" y2="16.5" />
-                <line x1="15.5" y1="7.5" x2="8.5" y2="16.5" />
-              </svg>
-            </button>
-          )}
-
-          {/* Info / voice commands */}
-          <VoiceCommandsInfo direction="up" size="sm" />
-
-          {/* Close */}
+    <div className="w-full max-w-[500px] px-4 pb-6 pt-1">
+      {/* Controls row — memory graph, voice info, end chat */}
+      <div className="flex justify-end items-center gap-1 mb-2">
+        {onToggleMemoryGraph && (
           <button
-            onClick={onClose}
-            className="transition-colors text-sm leading-none p-1 w-7 h-7 flex items-center justify-center rounded-full icon-btn"
-            style={{ color: "var(--text-faint)" }}
-            aria-label="Close captions"
+            onClick={onToggleMemoryGraph}
+            className={`w-7 h-7 rounded-full flex items-center justify-center icon-btn${memoryGraphOpen ? " active" : ""}`}
+            aria-label="Memory Graph"
+            title="Memory Graph"
           >
-            &times;
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="6" cy="6" r="3" />
+              <circle cx="18" cy="6" r="3" />
+              <circle cx="6" cy="18" r="3" />
+              <circle cx="18" cy="18" r="3" />
+              <line x1="8.5" y1="7.5" x2="15.5" y2="16.5" />
+              <line x1="15.5" y1="7.5" x2="8.5" y2="16.5" />
+            </svg>
           </button>
-        </div>
-      </div>
-
-      {/* Captions content */}
-      <div ref={scrollRef} className="px-4 py-3 max-h-[310px] overflow-y-auto" style={{ scrollBehavior: "smooth" }}>
-        {pastMessages.map((msg, i) => (
-          <CaptionEntry key={i} message={msg} typewriter={false} onOpenCaseStudy={onOpenCaseStudy} onOpenYouTube={onOpenYouTube} />
-        ))}
-
-        {latestMessage && (
-          <CaptionEntry
-            key={`latest-${messages.length}`}
-            message={latestMessage}
-            typewriter={latestMessage.role === "assistant"}
-            audioDuration={latestMessage.role === "assistant" ? audioDuration : undefined}
-            onOpenCaseStudy={onOpenCaseStudy}
-            onOpenYouTube={onOpenYouTube}
-            onProgress={() => {
-              if (scrollRef.current) {
-                scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
-              }
-            }}
-          />
         )}
-
-        {isThinking && (
-          <div className="mb-2.5 last:mb-0 animate-caption-entry">
-            <div className="text-[10px] font-mono font-semibold uppercase tracking-wider mb-0.5" style={{ color: "var(--text-label-assistant)" }}>
-              Clint_OS
-            </div>
-            <p className="text-[13px] font-mono leading-relaxed" style={{ color: "var(--text-muted)" }}>
-              Thinking
-              <span className="inline-flex w-6">
-                <span className="animate-thinking-dots">...</span>
-              </span>
-            </p>
-          </div>
-        )}
-
-        {isListening && !isThinking && (
-          <div className="mb-2.5 last:mb-0 animate-caption-entry">
-            <div className="text-[10px] font-mono font-semibold uppercase tracking-wider mb-0.5" style={{ color: "var(--text-label-user)" }}>
-              Listening
-            </div>
-            <p className="text-[13px] font-mono leading-relaxed italic" style={{ color: "var(--text-muted)" }}>
-              Speak your question...
-            </p>
-          </div>
-        )}
-
-        {messages.length === 0 && !isThinking && !isListening && (
-          <p className="text-xs font-mono italic" style={{ color: "var(--text-faint)" }}>
-            Captions will appear here when the conversation starts...
-          </p>
-        )}
-
-        {suggestions && suggestions.length > 0 && onSelectSuggestion && (
-          <div className="flex flex-wrap gap-1.5 mt-3 pt-3" style={{ borderTop: "1px solid var(--panel-border-subtle)" }}>
-            {suggestions.map((text) => (
-              <button
-                key={text}
-                onClick={() => onSelectSuggestion(text)}
-                className="px-3 py-1.5 text-[11px] font-mono rounded-full chip-btn"
-              >
-                {text}
-              </button>
-            ))}
-          </div>
-        )}
+        <VoiceCommandsInfo direction="up" size="sm" />
+        <button
+          onClick={onClose}
+          className="transition-colors text-sm leading-none p-1 w-7 h-7 flex items-center justify-center rounded-full icon-btn"
+          style={{ color: "var(--text-faint)" }}
+          aria-label="Close captions"
+        >
+          &times;
+        </button>
       </div>
 
       {/* Input bar */}
       {onSelectSuggestion && (
-        <div
-          className="px-4 pt-2.5 pb-4 flex items-center gap-2"
-          style={{ borderTop: "1px solid var(--panel-border-subtle)" }}
-        >
+        <div className="flex items-center gap-2">
           {micOn ? (
-            /* Listening mode: mic (red, pulsing) | waveform | mute */
+            /* Listening mode: mic (red, pulsing) | waveform | stop */
             <>
               <button
                 type="button"
@@ -567,148 +437,5 @@ function StopSvg() {
     <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5">
       <rect x="4" y="4" width="16" height="16" rx="2" />
     </svg>
-  );
-}
-
-interface CaptionEntryProps {
-  message: Message;
-  typewriter: boolean;
-  audioDuration?: number;
-  onProgress?: () => void;
-  onOpenCaseStudy?: (slug: string, title: string) => void;
-  onOpenYouTube?: (url: string, title: string) => void;
-}
-
-function CaptionEntry({ message, typewriter, audioDuration, onProgress, onOpenCaseStudy, onOpenYouTube }: CaptionEntryProps) {
-  const [displayedChars, setDisplayedChars] = useState(typewriter ? 0 : message.content.length);
-  const contentRef = useRef(message.content);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
-
-  useEffect(() => {
-    if (message.content !== contentRef.current) {
-      contentRef.current = message.content;
-      if (message.isStreaming) {
-        // During streaming, always show all received chars — the stream IS the animation
-        setDisplayedChars(message.content.length);
-      } else {
-        setDisplayedChars(typewriter ? 0 : message.content.length);
-      }
-    }
-  }, [message.content, message.isStreaming, typewriter]);
-
-  const speedRef = useRef<{ intervalMs: number; charsPerTick: number }>({ intervalMs: 30, charsPerTick: 2 });
-
-  useEffect(() => {
-    if (!typewriter) return;
-    const totalChars = message.content.length;
-
-    if (audioDuration && audioDuration > 0) {
-      const targetMs = audioDuration * 1000 * 0.92;
-      const msPerChar = targetMs / totalChars;
-      if (msPerChar >= 16) {
-        speedRef.current = { intervalMs: msPerChar, charsPerTick: 1 };
-      } else {
-        const charsPerTick = Math.ceil(16 / msPerChar);
-        speedRef.current = { intervalMs: 16, charsPerTick };
-      }
-    } else {
-      speedRef.current = { intervalMs: 1000 / 14, charsPerTick: 1 };
-    }
-  }, [typewriter, message.content.length, audioDuration]);
-
-  useEffect(() => {
-    if (!typewriter || displayedChars >= message.content.length) {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-      return;
-    }
-
-    if (intervalRef.current) return;
-
-    const { intervalMs, charsPerTick } = speedRef.current;
-
-    intervalRef.current = setInterval(() => {
-      setDisplayedChars((prev) => {
-        const next = Math.min(prev + charsPerTick, message.content.length);
-        if (next >= message.content.length && intervalRef.current) {
-          clearInterval(intervalRef.current);
-          intervalRef.current = null;
-        }
-        onProgress?.();
-        return next;
-      });
-    }, intervalMs);
-
-    return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-        intervalRef.current = null;
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [typewriter, message.content.length]);
-
-  const visibleText = typewriter
-    ? message.content.slice(0, displayedChars)
-    : message.content;
-
-  return (
-    <div className="mb-2.5 last:mb-0 animate-caption-entry">
-      <div
-        className="text-[10px] font-mono font-semibold uppercase tracking-wider mb-0.5"
-        style={{ color: message.role === "user" ? "var(--text-label-user)" : "var(--text-label-assistant)" }}
-      >
-        {message.role === "user" ? "You" : "Clint_OS"}
-      </div>
-      <p className="text-[13px] font-mono leading-relaxed" style={{ color: "var(--text-primary)" }}>
-        {visibleText}
-        {!message.isStreaming && typewriter && displayedChars < message.content.length && (
-          <span className="animate-pulse text-white/40">|</span>
-        )}
-      </p>
-
-      {message.attachments?.filter((a) => a.type === "case_study").map((att, i) => (
-        <button
-          key={`cs-${i}`}
-          onClick={() => onOpenCaseStudy?.(att.url, att.title ?? "Case Study")}
-          className="mt-1.5 text-[11px] font-mono text-emerald-400/80 hover:text-emerald-300 transition-colors block"
-        >
-          View case study &rarr; {att.title}
-        </button>
-      ))}
-
-      {message.attachments?.filter((a) => a.type === "link").map((att, i) => (
-        <a
-          key={`link-${i}`}
-          href={att.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          {...(att.url.toLowerCase().endsWith(".pdf") ? { download: true } : {})}
-          className="mt-1.5 text-[11px] font-mono text-sky-400/80 hover:text-sky-300 transition-colors flex items-center gap-1 block"
-        >
-          <svg viewBox="0 0 24 24" fill="none" className="w-3 h-3 shrink-0" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-            <polyline points="7 10 12 15 17 10" />
-            <line x1="12" y1="15" x2="12" y2="3" />
-          </svg>
-          {att.title ?? "Download"}
-        </a>
-      ))}
-
-      {message.attachments?.filter((a) => a.type === "youtube").map((att, i) => (
-        <button
-          key={`yt-${i}`}
-          onClick={() => onOpenYouTube?.(att.url, att.title ?? "Video")}
-          className="mt-1.5 text-[11px] font-mono text-red-400/80 hover:text-red-300 transition-colors flex items-center gap-1.5 block"
-        >
-          <svg viewBox="0 0 24 24" fill="currentColor" className="w-3.5 h-3.5 shrink-0">
-            <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/>
-          </svg>
-          Watch video &rarr; {att.title}
-        </button>
-      ))}
-    </div>
   );
 }
