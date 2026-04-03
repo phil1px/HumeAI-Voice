@@ -902,23 +902,21 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   }, [messages.length]);
 
   return (
-    <div className="fixed inset-0 flex flex-col items-center overflow-hidden" style={{ background: "var(--bg)" }}>
+    <div className="fixed inset-0 flex items-center justify-center overflow-hidden" style={{ background: "var(--bg)" }}>
       <ThemeToggle />
 
       {!isActive ? (
-        /* Pre-chat: hero top-aligned, subtitle + start button below */
-        <>
-          <div className="flex-shrink-0 flex justify-center">
-            <VideoHead activeClip={activeClip} size={480} playbackRate={currentPlaybackRate}>
-              <AudioReactiveOverlay
-                analysis={analysis}
-                isPlaying={isPlaying}
-                chatState={state}
-                size={480}
-              />
-            </VideoHead>
-          </div>
-          <div className="mt-6 flex flex-col items-center gap-4 animate-fade-in">
+        /* Pre-chat: vertically + horizontally centered unit */
+        <div className="flex flex-col items-center animate-fade-in">
+          <VideoHead activeClip={activeClip} size={480} playbackRate={currentPlaybackRate}>
+            <AudioReactiveOverlay
+              analysis={analysis}
+              isPlaying={isPlaying}
+              chatState={state}
+              size={480}
+            />
+          </VideoHead>
+          <div className="mt-6 flex flex-col items-center gap-4">
             <RotatingSubtitle />
             <div className="relative z-10 flex items-center gap-3 mt-2">
               <button
@@ -947,10 +945,11 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
               <VoiceCommandsInfo />
             </div>
           </div>
-        </>
+        </div>
       ) : (
-        /* Active: hero fills remaining space, transcript overlays its bottom portion */
-        <>
+        /* Active: fixed 600px column, centered in viewport */
+        <div className="flex flex-col items-center w-full" style={{ height: 600, maxHeight: "90vh" }}>
+          {/* Hero section — fills space above composer, transcript overlays bottom */}
           <div className="relative flex-1 w-full flex justify-center min-h-0 overflow-hidden">
             <VideoHead activeClip={activeClip} size={480} playbackRate={currentPlaybackRate}>
               <AudioReactiveOverlay
@@ -980,7 +979,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
             )}
           </div>
 
-          {/* Composer card — sits at the bottom */}
+          {/* Composer card */}
           <div className="flex-shrink-0 w-full flex justify-center">
             <Captions
               isThinking={state === "thinking" || isLoading}
@@ -996,7 +995,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
               memoryGraphOpen={showMemoryGraph}
             />
           </div>
-        </>
+        </div>
       )}
 
       {/* ChatPanel — draggable fallback */}
