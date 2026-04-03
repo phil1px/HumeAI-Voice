@@ -295,7 +295,14 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
               next.set(assistantCount - 1, typedAtts);
               return next;
             });
-            // Windows open only when user clicks the attachment link in captions
+            for (const att of typedAtts) {
+              if (att.type === "case_study" && CASE_STUDY_TITLES[att.url]) {
+                openCaseStudy(att.url, CASE_STUDY_TITLES[att.url]);
+              } else if (att.type === "youtube") {
+                const vid = extractYouTubeId(att.url);
+                if (vid) openYouTubeVideo(vid, att.title ?? "Video");
+              }
+            }
           }
         }
         for (const action of actions) {
@@ -421,9 +428,19 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       executeUIAction(lastResponse.ui_action);
     }
 
-    // Windows open only when user clicks the attachment link in captions
-
     const replyText = lastResponse.reply_text;
+
+    // Collect attachment windows to open once the response is fully delivered
+    const openAttachmentWindows = () => {
+      for (const att of lastResponse.attachments ?? []) {
+        if (att.type === "case_study" && CASE_STUDY_TITLES[att.url]) {
+          openCaseStudy(att.url, CASE_STUDY_TITLES[att.url]);
+        } else if (att.type === "youtube") {
+          const vid = extractYouTubeId(att.url);
+          if (vid) openYouTubeVideo(vid, att.title ?? "Video");
+        }
+      }
+    };
 
     // Keep thinking state while TTS audio loads
     startThinking();
@@ -445,22 +462,23 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
             setCurrentAudioDuration(preloaded.duration); // 1. Set duration for typewriter sync
             setVisibleMessageCount(allMessages.length + 1); // 2. Reveal caption (typewriter starts)
             startSpeaking(); // 3. Switch video to talking
-            playPreloadedAudio(preloaded.audio).then(() => { goIdle(); setCurrentPlaybackRate(1.0); }); // 4. Play audio (already buffered)
+            // 4. Play audio — open attachment windows after TTS finishes (response fully delivered)
+            playPreloadedAudio(preloaded.audio).then(() => { goIdle(); setCurrentPlaybackRate(1.0); openAttachmentWindows(); });
           } else {
             setVisibleMessageCount(allMessages.length + 1);
             startSpeaking();
-            setTimeout(() => goIdle(), 2000);
+            setTimeout(() => { goIdle(); openAttachmentWindows(); }, 2000);
           }
         } else {
           setVisibleMessageCount(allMessages.length + 1);
           startSpeaking();
-          setTimeout(() => goIdle(), 2000);
+          setTimeout(() => { goIdle(); openAttachmentWindows(); }, 2000);
         }
       });
     } else {
       setVisibleMessageCount(allMessages.length + 1);
       startSpeaking();
-      setTimeout(() => goIdle(), 2000);
+      setTimeout(() => { goIdle(); openAttachmentWindows(); }, 2000);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastResponse, isLoading]);
