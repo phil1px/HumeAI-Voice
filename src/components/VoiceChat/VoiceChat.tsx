@@ -947,10 +947,10 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
           </div>
         </div>
       ) : (
-        /* Active: fixed 600px column, centered in viewport */
-        <div className="flex flex-col items-center w-full" style={{ height: 600, maxHeight: "90vh" }}>
-          {/* Hero section — fills space above composer, transcript overlays bottom */}
-          <div className="relative flex-1 w-full flex justify-center min-h-0 overflow-hidden">
+        /* Active: hero at natural size, transcript pinned to bottom 160px, composer below */
+        <div className="flex flex-col items-center w-full">
+          {/* Hero section — VideoHead at natural size, transcript overlays bottom 160px */}
+          <div className="relative w-full flex justify-center overflow-hidden" style={{ height: 480 }}>
             <VideoHead activeClip={activeClip} size={480} playbackRate={currentPlaybackRate}>
               <AudioReactiveOverlay
                 analysis={analysis}
@@ -960,10 +960,10 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
               />
             </VideoHead>
 
-            {/* Transcript: absolute overlay anchored to bottom of hero section */}
+            {/* Transcript: 160px tall, anchored to bottom of hero */}
             {showCaptions && (
-              <div className="absolute inset-x-0 bottom-0 flex flex-col items-center z-10" style={{ top: "25%" }}>
-                <div className="w-full max-w-[500px] flex flex-col min-h-0 flex-1">
+              <div className="absolute inset-x-0 bottom-0 flex flex-col items-center z-10" style={{ height: 160 }}>
+                <div className="w-full max-w-[500px] h-full flex flex-col min-h-0">
                   <TranscriptArea
                     messages={captionMessages}
                     isThinking={state === "thinking" || isLoading}
@@ -980,7 +980,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
           </div>
 
           {/* Composer card */}
-          <div className="flex-shrink-0 w-full flex justify-center">
+          <div className="w-full flex justify-center">
             <Captions
               isThinking={state === "thinking" || isLoading}
               onStop={handleStop}

@@ -41,10 +41,10 @@ export function TranscriptArea({
   const latestMessage = messages.length > 0 ? messages[messages.length - 1] : null;
 
   return (
-    <div className="relative flex-1 w-full max-w-[500px] overflow-hidden flex flex-col min-h-0">
+    <div className="relative h-full w-full max-w-[500px] overflow-hidden flex flex-col">
       {/* Top gradient — blends messages into hero artwork above */}
       <div
-        className="absolute top-0 inset-x-0 h-24 pointer-events-none z-10"
+        className="absolute top-0 inset-x-0 h-12 pointer-events-none z-10"
         style={{ background: "linear-gradient(to bottom, var(--bg) 0%, transparent 100%)" }}
       />
 
