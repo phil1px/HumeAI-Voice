@@ -20,19 +20,30 @@ export interface MediaItem {
 
 export const CASE_STUDY_MEDIA: Record<string, MediaItem[]> = {
   "transient-labs-the-lab": [
-    { type: "image", src: "/case-studies/transient-labs/cover.jpg", alt: "The Lab — dashboard overview" },
-    // Add more items here (up to 10 total):
-    // { type: "image", src: "/case-studies/transient-labs/flow.png", alt: "Onboarding flow" },
+    // Add up to 10 items here, e.g.:
+    // { type: "image", src: "/case-studies/transient-labs/cover.jpg", alt: "The Lab dashboard" },
     // { type: "video", src: "https://www.youtube.com/embed/VIDEO_ID" },
   ],
 
   "united-masters-wallet": [
-    { type: "image", src: "/case-studies/unitedmasters/wallet-cover.jpeg", alt: "Artist Wallet" },
-    // { type: "image", src: "/case-studies/unitedmasters/wallet-2.png", alt: "..." },
+    // { type: "image", src: "/case-studies/unitedmasters/wallet-cover.jpeg", alt: "Artist Wallet" },
+    // { type: "image", src: "/case-studies/unitedmasters/UM-Wallet-15.gif", alt: "Artist Wallet" },
+    // { type: "image", src: "/case-studies/unitedmasters/UM-Wallet-2.png", alt: "Artist Wallet" },
+    // { type: "image", src: "/case-studies/unitedmasters/UM-Wallet-7.png", alt: "Artist Wallet" },
+    // { type: "image", src: "/case-studies/unitedmasters/UM-Wallet-6.png", alt: "Artist Wallet" },
+    // { type: "image", src: "/case-studies/unitedmasters/UM-Wallet-11.png", alt: "Artist Wallet" },
+    // { type: "image", src: "/case-studies/unitedmasters/UM-Wallet-13.png", alt: "Artist Wallet" },
+    // { type: "image", src: "/case-studies/unitedmasters/UM-Wallet-14.png", alt: "Artist Wallet" },
+    // { type: "image", src: "/case-studies/unitedmasters/UM-Wallet-1.jpg", alt: "Artist Wallet" },
   ],
 
   "united-masters-subscriptions": [
-    // No images yet — add up to 10 items here:
+    // { type: "image", src: "/case-studies/unitedmasters/UM-Distro-5.jpg", alt: "Subscriptions flow" },
+    // { type: "image", src: "/case-studies/unitedmasters/UM-Distro-9.png", alt: "Subscriptions flow" },
+    // { type: "image", src: "/case-studies/unitedmasters/UM-Distro-3.gif", alt: "Subscriptions flow" },
+    // { type: "image", src: "/case-studies/unitedmasters/UM-Distro-2.png", alt: "Subscriptions flow" },
+    // { type: "image", src: "/case-studies/unitedmasters/UM-Distro-5.jpg", alt: "Subscriptions flow" },
+    // { type: "image", src: "/case-studies/unitedmasters/subs-cover.png", alt: "Subscriptions flow" },
     // { type: "image", src: "/case-studies/unitedmasters/subs-cover.png", alt: "Subscriptions flow" },
   ],
 };
