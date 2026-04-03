@@ -949,7 +949,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       ) : (
         /* Active: hero at natural size, transcript pinned to bottom 160px, composer below */
         <div className="flex flex-col items-center w-full">
-          {/* Hero section — VideoHead at natural size, transcript overlays bottom 160px */}
+          {/* Hero section — VideoHead at natural size */}
           <div className="relative w-full flex justify-center overflow-hidden" style={{ height: 480 }}>
             <VideoHead activeClip={activeClip} size={480} playbackRate={currentPlaybackRate}>
               <AudioReactiveOverlay
@@ -959,28 +959,28 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
                 size={480}
               />
             </VideoHead>
+          </div>
 
-            {/* Transcript: 160px tall, anchored to bottom of hero */}
+          {/* Transcript + composer anchored together, 140px below the hero */}
+          <div className="w-full flex flex-col items-center mt-[140px]">
             {showCaptions && (
-              <div className="absolute inset-x-0 bottom-0 flex flex-col items-center z-10" style={{ height: 160 }}>
-                <div className="w-full max-w-[500px] h-full flex flex-col min-h-0">
-                  <TranscriptArea
-                    messages={captionMessages}
-                    isThinking={state === "thinking" || isLoading}
-                    isListening={voiceMode && !(voice?.isMuted) && state === "idle" && !greetingActiveRef.current}
-                    audioDuration={currentAudioDuration}
-                    onOpenCaseStudy={openCaseStudy}
-                    onOpenYouTube={handleOpenYouTube}
-                    suggestions={showFollowUps ? currentSuggestions : undefined}
-                    onSelectSuggestion={handleSendText}
-                  />
-                </div>
+              <div className="w-full max-w-[500px] px-4" style={{ height: 160 }}>
+                <TranscriptArea
+                  messages={captionMessages}
+                  isThinking={state === "thinking" || isLoading}
+                  isListening={voiceMode && !(voice?.isMuted) && state === "idle" && !greetingActiveRef.current}
+                  audioDuration={currentAudioDuration}
+                  onOpenCaseStudy={openCaseStudy}
+                  onOpenYouTube={handleOpenYouTube}
+                  suggestions={showFollowUps ? currentSuggestions : undefined}
+                  onSelectSuggestion={handleSendText}
+                />
               </div>
             )}
           </div>
 
           {/* Composer card */}
-          <div className="w-full flex justify-center mt-[140px]">
+          <div className="w-full flex justify-center">
             <Captions
               isThinking={state === "thinking" || isLoading}
               onStop={handleStop}
