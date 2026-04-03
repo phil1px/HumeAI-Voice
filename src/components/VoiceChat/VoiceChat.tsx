@@ -963,7 +963,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
 
             {/* Transcript: absolute overlay anchored to bottom of hero section */}
             {showCaptions && (
-              <div className="absolute inset-x-0 bottom-0 flex flex-col items-center" style={{ top: "25%" }}>
+              <div className="absolute inset-x-0 bottom-0 flex flex-col items-center z-10" style={{ top: "25%" }}>
                 <div className="w-full max-w-[500px] flex flex-col min-h-0 flex-1">
                   <TranscriptArea
                     messages={captionMessages}
