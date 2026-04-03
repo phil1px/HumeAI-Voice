@@ -42,6 +42,5 @@ export const CASE_STUDY_MEDIA: Record<string, MediaItem[]> = {
     { type: "image", src: "/case-studies/unitedmasters/UM-Distro-9.png", alt: "Subscriptions flow" },
     { type: "image", src: "/case-studies/unitedmasters/UM-Distro-3.gif", alt: "Subscriptions flow" },
     { type: "image", src: "/case-studies/unitedmasters/UM-Distro-2.png", alt: "Subscriptions flow" },
-    { type: "image", src: "/case-studies/unitedmasters/subs-cover.png", alt: "Subscriptions flow" },
   ],
 };
