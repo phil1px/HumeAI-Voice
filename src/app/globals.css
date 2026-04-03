@@ -267,3 +267,18 @@ body {
 .animate-mic-pulse {
   animation: mic-pulse 1.5s ease-in-out infinite;
 }
+
+@keyframes carousel-slide-next {
+  from { opacity: 0; transform: translateX(18px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes carousel-slide-prev {
+  from { opacity: 0; transform: translateX(-18px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+.animate-carousel-next {
+  animation: carousel-slide-next 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+.animate-carousel-prev {
+  animation: carousel-slide-prev 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}

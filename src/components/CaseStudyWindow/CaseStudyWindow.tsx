@@ -164,16 +164,46 @@ function Carousel({
   onImageClick: (src: string, alt?: string) => void;
 }) {
   const [current, setCurrent] = useState(0);
+  const [dir, setDir] = useState<"next" | "prev">("next");
+  const [paused, setPaused] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const total = items.length;
   const item = items[current];
 
-  const prev = () => setCurrent((c) => (c - 1 + total) % total);
-  const next = () => setCurrent((c) => (c + 1) % total);
+  const goNext = useCallback(() => {
+    setDir("next");
+    setCurrent((c) => (c + 1) % total);
+  }, [total]);
+
+  const goPrev = useCallback(() => {
+    setDir("prev");
+    setCurrent((c) => (c - 1 + total) % total);
+  }, [total]);
+
+  const goTo = useCallback((i: number) => {
+    setDir(i > current ? "next" : "prev");
+    setCurrent(i);
+  }, [current]);
+
+  // Reset the 3-second timer whenever the slide changes or paused state toggles
+  useEffect(() => {
+    if (total <= 1 || paused || items[current].type === "video") return;
+    timerRef.current = setInterval(goNext, 3000);
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [current, paused, total, goNext, items]);
 
   return (
-    <div className="relative w-full bg-black/40 select-none" style={{ aspectRatio: "16/9" }}>
-      {/* Slide */}
-      <div className="absolute inset-0">
+    <div
+      className="relative w-full bg-black/40 select-none overflow-hidden"
+      style={{ aspectRatio: "16/9" }}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      {/* Slide — key triggers remount + CSS animation on each change */}
+      <div
+        key={current}
+        className={`absolute inset-0 ${dir === "next" ? "animate-carousel-next" : "animate-carousel-prev"}`}
+      >
         {item.type === "image" ? (
           <img
             src={item.src}
@@ -196,7 +226,7 @@ function Carousel({
       {/* Left arrow */}
       {total > 1 && (
         <button
-          onClick={prev}
+          onClick={goPrev}
           className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 z-10"
           style={{ background: "rgba(0,0,0,0.45)", border: "1px solid rgba(255,255,255,0.12)" }}
           aria-label="Previous"
@@ -210,7 +240,7 @@ function Carousel({
       {/* Right arrow */}
       {total > 1 && (
         <button
-          onClick={next}
+          onClick={goNext}
           className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-full flex items-center justify-center transition-all duration-150 z-10"
           style={{ background: "rgba(0,0,0,0.45)", border: "1px solid rgba(255,255,255,0.12)" }}
           aria-label="Next"
@@ -227,7 +257,7 @@ function Carousel({
           {items.map((_, i) => (
             <button
               key={i}
-              onClick={() => setCurrent(i)}
+              onClick={() => goTo(i)}
               aria-label={`Slide ${i + 1}`}
               className="transition-all duration-200"
               style={{
