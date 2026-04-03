@@ -980,7 +980,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
           </div>
 
           {/* Composer card */}
-          <div className="w-full flex justify-center">
+          <div className="w-full flex justify-center mt-[140px]">
             <Captions
               isThinking={state === "thinking" || isLoading}
               onStop={handleStop}
