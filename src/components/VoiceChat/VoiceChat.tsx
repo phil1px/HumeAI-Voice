@@ -295,14 +295,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
               next.set(assistantCount - 1, typedAtts);
               return next;
             });
-            for (const att of typedAtts) {
-              if (att.type === "case_study" && CASE_STUDY_TITLES[att.url]) {
-                openCaseStudy(att.url, CASE_STUDY_TITLES[att.url]);
-              } else if (att.type === "youtube") {
-                const vid = extractYouTubeId(att.url);
-                if (vid) openYouTubeVideo(vid, att.title ?? "Video");
-              }
-            }
+            // Windows open only when user clicks the attachment link in captions
           }
         }
         for (const action of actions) {
@@ -428,17 +421,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       executeUIAction(lastResponse.ui_action);
     }
 
-    // Auto-open windows for case study and YouTube attachments
-    if (lastResponse.attachments?.length) {
-      for (const att of lastResponse.attachments) {
-        if (att.type === "case_study" && CASE_STUDY_TITLES[att.url]) {
-          openCaseStudy(att.url, CASE_STUDY_TITLES[att.url]);
-        } else if (att.type === "youtube") {
-          const vid = extractYouTubeId(att.url);
-          if (vid) openYouTubeVideo(vid, att.title ?? "Video");
-        }
-      }
-    }
+    // Windows open only when user clicks the attachment link in captions
 
     const replyText = lastResponse.reply_text;
 
