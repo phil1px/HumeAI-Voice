@@ -300,40 +300,58 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
   void analyserReady;
 
   return (
-    <div className="w-full max-w-[500px] px-4 pb-6 pt-1">
-      {/* Controls row — memory graph, voice info, end chat */}
-      <div className="flex justify-end items-center gap-1 mb-2">
-        {onToggleMemoryGraph && (
-          <button
-            onClick={onToggleMemoryGraph}
-            className={`w-7 h-7 rounded-full flex items-center justify-center icon-btn${memoryGraphOpen ? " active" : ""}`}
-            aria-label="Memory Graph"
-            title="Memory Graph"
-          >
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="6" cy="6" r="3" />
-              <circle cx="18" cy="6" r="3" />
-              <circle cx="6" cy="18" r="3" />
-              <circle cx="18" cy="18" r="3" />
-              <line x1="8.5" y1="7.5" x2="15.5" y2="16.5" />
-              <line x1="15.5" y1="7.5" x2="8.5" y2="16.5" />
-            </svg>
-          </button>
-        )}
-        <VoiceCommandsInfo direction="up" size="sm" />
-        <button
-          onClick={onClose}
-          className="transition-colors text-sm leading-none p-1 w-7 h-7 flex items-center justify-center rounded-full icon-btn"
-          style={{ color: "var(--text-faint)" }}
-          aria-label="Close captions"
+    <div className="w-full max-w-[500px] px-4 pb-4">
+      <div
+        className="animate-caption-in"
+        style={{
+          background: "var(--panel-bg)",
+          border: "1px solid var(--panel-border)",
+          borderRadius: "14px",
+          boxShadow: "var(--shadow-panel)",
+          backdropFilter: "blur(16px)",
+        }}
+      >
+        {/* Header: CLINT_OS label (left) + controls (right) */}
+        <div
+          className="flex items-center justify-between px-4 py-2.5"
+          style={{ borderBottom: "1px solid var(--panel-border-subtle)", background: "var(--panel-header-bg)", borderRadius: "14px 14px 0 0" }}
         >
-          &times;
-        </button>
-      </div>
+          <span className="text-[10px] font-mono font-semibold uppercase tracking-wider" style={{ color: "var(--text-muted)" }}>
+            Clint_OS
+          </span>
+          <div className="flex items-center gap-1">
+            {onToggleMemoryGraph && (
+              <button
+                onClick={onToggleMemoryGraph}
+                className={`w-7 h-7 rounded-full flex items-center justify-center icon-btn${memoryGraphOpen ? " active" : ""}`}
+                aria-label="Memory Graph"
+                title="Memory Graph"
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="6" cy="6" r="3" />
+                  <circle cx="18" cy="6" r="3" />
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="18" r="3" />
+                  <line x1="8.5" y1="7.5" x2="15.5" y2="16.5" />
+                  <line x1="15.5" y1="7.5" x2="8.5" y2="16.5" />
+                </svg>
+              </button>
+            )}
+            <VoiceCommandsInfo direction="up" size="sm" />
+            <button
+              onClick={onClose}
+              className="transition-colors text-sm leading-none p-1 w-7 h-7 flex items-center justify-center rounded-full icon-btn"
+              style={{ color: "var(--text-faint)" }}
+              aria-label="Close captions"
+            >
+              &times;
+            </button>
+          </div>
+        </div>
 
-      {/* Input bar */}
-      {onSelectSuggestion && (
-        <div className="flex items-center gap-2">
+        {/* Input bar */}
+        {onSelectSuggestion && (
+        <div className="px-4 pt-2.5 pb-3 flex items-center gap-2">
           {micOn ? (
             /* Listening mode: mic (red, pulsing) | waveform | stop */
             <>
@@ -416,7 +434,8 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
             </form>
           )}
         </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

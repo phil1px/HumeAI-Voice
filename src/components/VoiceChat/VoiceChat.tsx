@@ -905,94 +905,97 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
     <div className="fixed inset-0 flex flex-col items-center overflow-hidden" style={{ background: "var(--bg)" }}>
       <ThemeToggle />
 
-      {/* Hero — top-aligned, fixed size */}
-      <div className="flex-shrink-0 flex justify-center">
-        <VideoHead activeClip={activeClip} size={480} playbackRate={currentPlaybackRate}>
-          <AudioReactiveOverlay
-            analysis={analysis}
-            isPlaying={isPlaying}
-            chatState={state}
-            size={480}
-          />
-        </VideoHead>
-      </div>
-
-      {/* Below hero: ambient transcript + composer (active) or pre-chat (idle) */}
       {!isActive ? (
-        <div className="mt-6 flex flex-col items-center gap-4 animate-fade-in">
-          <RotatingSubtitle />
-
-          <div className="relative z-10 flex items-center gap-3 mt-2">
-            {/* Start Call button — RyBot-style dark pill */}
-            <button
-              onClick={handleStartChat}
-              className="flex items-center gap-3 px-7 py-3.5 rounded-full animate-start-button-in start-btn"
-            >
-              <MicIcon className="w-4.5 h-4.5" />
-              <span className="text-xs font-mono font-medium tracking-wide" style={{ color: "var(--text-secondary)" }}>
-                Chat with ClintOS™
-              </span>
-            </button>
-
-            {/* Memory Graph button */}
-            <button
-              onClick={() => setShowMemoryGraph((v) => !v)}
-              className={`w-11 h-11 rounded-full flex items-center justify-center icon-btn${showMemoryGraph ? " active" : ""}`}
-              title="Memory Graph"
-            >
-              <svg
-                width="18"
-                height="18"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              >
-                <circle cx="6" cy="6" r="3" />
-                <circle cx="18" cy="6" r="3" />
-                <circle cx="6" cy="18" r="3" />
-                <circle cx="18" cy="18" r="3" />
-                <line x1="8.5" y1="7.5" x2="15.5" y2="16.5" />
-                <line x1="15.5" y1="7.5" x2="8.5" y2="16.5" />
-              </svg>
-            </button>
-
-            {/* Info button */}
-            <VoiceCommandsInfo />
-          </div>
-        </div>
-      ) : (
+        /* Pre-chat: hero top-aligned, subtitle + start button below */
         <>
-          {/* Ambient transcript — fades upward into hero, anchored to bottom */}
-          {showCaptions && (
-            <TranscriptArea
-              messages={captionMessages}
-              isThinking={state === "thinking" || isLoading}
-              isListening={voiceMode && !(voice?.isMuted) && state === "idle" && !greetingActiveRef.current}
-              audioDuration={currentAudioDuration}
-              onOpenCaseStudy={openCaseStudy}
-              onOpenYouTube={handleOpenYouTube}
-              suggestions={showFollowUps ? currentSuggestions : undefined}
-              onSelectSuggestion={handleSendText}
-            />
-          )}
+          <div className="flex-shrink-0 flex justify-center">
+            <VideoHead activeClip={activeClip} size={480} playbackRate={currentPlaybackRate}>
+              <AudioReactiveOverlay
+                analysis={analysis}
+                isPlaying={isPlaying}
+                chatState={state}
+                size={480}
+              />
+            </VideoHead>
+          </div>
+          <div className="mt-6 flex flex-col items-center gap-4 animate-fade-in">
+            <RotatingSubtitle />
+            <div className="relative z-10 flex items-center gap-3 mt-2">
+              <button
+                onClick={handleStartChat}
+                className="flex items-center gap-3 px-7 py-3.5 rounded-full animate-start-button-in start-btn"
+              >
+                <MicIcon className="w-4.5 h-4.5" />
+                <span className="text-xs font-mono font-medium tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                  Chat with ClintOS™
+                </span>
+              </button>
+              <button
+                onClick={() => setShowMemoryGraph((v) => !v)}
+                className={`w-11 h-11 rounded-full flex items-center justify-center icon-btn${showMemoryGraph ? " active" : ""}`}
+                title="Memory Graph"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="6" cy="6" r="3" />
+                  <circle cx="18" cy="6" r="3" />
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="18" r="3" />
+                  <line x1="8.5" y1="7.5" x2="15.5" y2="16.5" />
+                  <line x1="15.5" y1="7.5" x2="8.5" y2="16.5" />
+                </svg>
+              </button>
+              <VoiceCommandsInfo />
+            </div>
+          </div>
+        </>
+      ) : (
+        /* Active: hero fills remaining space, transcript overlays its bottom portion */
+        <>
+          <div className="relative flex-1 w-full flex justify-center min-h-0 overflow-hidden">
+            <VideoHead activeClip={activeClip} size={480} playbackRate={currentPlaybackRate}>
+              <AudioReactiveOverlay
+                analysis={analysis}
+                isPlaying={isPlaying}
+                chatState={state}
+                size={480}
+              />
+            </VideoHead>
 
-          {/* Composer bar — persistent input at the bottom */}
-          <Captions
-            isThinking={state === "thinking" || isLoading}
-            onStop={handleStop}
-            onClose={handleEndChat}
-            onSelectSuggestion={handleSendText}
-            voiceMode={voiceMode}
-            onUnmuteEVIMic={handleUnmuteEVIMic}
-            onMuteEVIMic={handleMuteEVIMic}
-            micFftData={micFftData}
-            isAudioPlaying={state === "speaking" || isPlaying}
-            onToggleMemoryGraph={() => setShowMemoryGraph((v) => !v)}
-            memoryGraphOpen={showMemoryGraph}
-          />
+            {/* Transcript: absolute overlay anchored to bottom of hero section */}
+            {showCaptions && (
+              <div className="absolute inset-x-0 bottom-0 flex flex-col items-center" style={{ top: "25%" }}>
+                <div className="w-full max-w-[500px] flex flex-col min-h-0 flex-1">
+                  <TranscriptArea
+                    messages={captionMessages}
+                    isThinking={state === "thinking" || isLoading}
+                    isListening={voiceMode && !(voice?.isMuted) && state === "idle" && !greetingActiveRef.current}
+                    audioDuration={currentAudioDuration}
+                    onOpenCaseStudy={openCaseStudy}
+                    onOpenYouTube={handleOpenYouTube}
+                    suggestions={showFollowUps ? currentSuggestions : undefined}
+                    onSelectSuggestion={handleSendText}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Composer card — sits at the bottom */}
+          <div className="flex-shrink-0 w-full flex justify-center">
+            <Captions
+              isThinking={state === "thinking" || isLoading}
+              onStop={handleStop}
+              onClose={handleEndChat}
+              onSelectSuggestion={handleSendText}
+              voiceMode={voiceMode}
+              onUnmuteEVIMic={handleUnmuteEVIMic}
+              onMuteEVIMic={handleMuteEVIMic}
+              micFftData={micFftData}
+              isAudioPlaying={state === "speaking" || isPlaying}
+              onToggleMemoryGraph={() => setShowMemoryGraph((v) => !v)}
+              memoryGraphOpen={showMemoryGraph}
+            />
+          </div>
         </>
       )}
 
