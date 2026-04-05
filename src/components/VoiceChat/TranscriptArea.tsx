@@ -42,13 +42,18 @@ export function TranscriptArea({
 
   return (
     <div className="relative h-full w-full max-w-[500px] overflow-hidden flex flex-col">
+      {/* Top fade — dissolves oldest messages into the background */}
+      <div
+        className="absolute top-0 inset-x-0 h-16 pointer-events-none z-10"
+        style={{ background: "linear-gradient(to bottom, #000000 0%, transparent 100%)" }}
+      />
       {/* Scrollable area — messages anchor to bottom via inner flex justify-end */}
       <div
         ref={scrollRef}
         className="flex-1 overflow-y-auto"
         style={{ scrollBehavior: "smooth" }}
       >
-        <div className="min-h-full flex flex-col justify-end px-5 pb-2">
+        <div className="min-h-full flex flex-col justify-end pb-2">
           {pastMessages.map((msg, i) => (
             <CaptionEntry
               key={i}
@@ -106,19 +111,6 @@ export function TranscriptArea({
             </div>
           )}
 
-          {suggestions && suggestions.length > 0 && onSelectSuggestion && (
-            <div className="flex flex-wrap gap-1.5 mt-3">
-              {suggestions.map((text) => (
-                <button
-                  key={text}
-                  onClick={() => onSelectSuggestion(text)}
-                  className="px-3 py-1.5 text-[11px] font-mono rounded-full chip-btn"
-                >
-                  {text}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       </div>
     </div>

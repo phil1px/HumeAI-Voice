@@ -19,6 +19,8 @@ As Senior Product Designer, designed and unified "The Lab" and "Launchpad" into 
 - Established and governed the Transient Labs Design System, ensuring tight parity between Figma and Storybook
 
 ## 2022 – 2023: Sr. Product Designer at United Masters
+NOTE: United Masters is a music distribution and artist services company — NOT a Web3 or blockchain company. This role has no connection to crypto, NFTs, or on-chain work. (Transient Labs is the only Web3 role in this career history.)
+
 Led the redesign of artist-facing experiences including the Artist Wallet, payouts flows, onboarding, and distribution improvements.
 - Instant payouts and streamlined revenue capture
 - 18% increase in new signups from onboarding redesign

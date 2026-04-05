@@ -165,8 +165,6 @@ function Carousel({
 }) {
   const [current, setCurrent] = useState(0);
   const [dir, setDir] = useState<"next" | "prev">("next");
-  const [paused, setPaused] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const total = items.length;
   const item = items[current];
 
@@ -185,19 +183,12 @@ function Carousel({
     setCurrent(i);
   }, [current]);
 
-  // Reset the 3-second timer whenever the slide changes or paused state toggles
-  useEffect(() => {
-    if (total <= 1 || paused || items[current].type === "video") return;
-    timerRef.current = setInterval(goNext, 3000);
-    return () => { if (timerRef.current) clearInterval(timerRef.current); };
-  }, [current, paused, total, goNext, items]);
+  // Auto-advance disabled — user navigates manually with arrows/dots
 
   return (
     <div
       className="relative w-full bg-black/40 select-none overflow-hidden"
       style={{ aspectRatio: "16/9" }}
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
     >
       {/* Slide — key triggers remount + CSS animation on each change */}
       <div

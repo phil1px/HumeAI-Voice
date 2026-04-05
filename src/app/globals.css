@@ -261,8 +261,8 @@ body {
 
 /* Mic recording pulse */
 @keyframes mic-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
-  50% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(131, 201, 219, 0.5); }
+  50% { box-shadow: 0 0 0 6px rgba(131, 201, 219, 0); }
 }
 .animate-mic-pulse {
   animation: mic-pulse 1.5s ease-in-out infinite;
@@ -281,4 +281,26 @@ body {
 }
 .animate-carousel-prev {
   animation: carousel-slide-prev 0.35s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+}
+
+/* Mic-active spinning border on composer card */
+@property --mic-border-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes mic-border-rotate {
+  to { --mic-border-angle: 360deg; }
+}
+.mic-border-spin {
+  background: conic-gradient(
+    from var(--mic-border-angle),
+    transparent 0%,
+    transparent 62%,
+    rgba(131, 201, 219, 0.5) 74%,
+    rgba(131, 201, 219, 1) 82%,
+    rgba(131, 201, 219, 0.5) 90%,
+    transparent 100%
+  );
+  animation: mic-border-rotate 1.8s linear infinite;
 }

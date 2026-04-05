@@ -22,17 +22,43 @@ interface CaptionsProps {
   onToggleMemoryGraph?: () => void;
   /** Whether memory graph is currently open (for active state) */
   memoryGraphOpen?: boolean;
+  /** Context-aware suggestions to rotate through as animated placeholder text */
+  suggestions?: string[];
 }
 
 /**
  * Composer bar — persistent input row that sits at the bottom of the active chat layout.
  * The transcript has been extracted to TranscriptArea above this component.
  */
-export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voiceMode, onUnmuteEVIMic, onMuteEVIMic, micFftData, isAudioPlaying, onToggleMemoryGraph, memoryGraphOpen }: CaptionsProps) {
+export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voiceMode, onUnmuteEVIMic, onMuteEVIMic, micFftData, isAudioPlaying, onToggleMemoryGraph, memoryGraphOpen, suggestions }: CaptionsProps) {
   const [inputValue, setInputValue] = useState("");
+
+  // Rotating placeholder suggestion
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
+  const [placeholderVisible, setPlaceholderVisible] = useState(true);
+
+  useEffect(() => {
+    if (!suggestions || suggestions.length <= 1) return;
+    const cycle = setInterval(() => {
+      setPlaceholderVisible(false);
+      setTimeout(() => {
+        setPlaceholderIndex((i) => (i + 1) % suggestions.length);
+        setPlaceholderVisible(true);
+      }, 400);
+    }, 3500);
+    return () => clearInterval(cycle);
+  }, [suggestions]);
+
+  // Reset index when suggestions change (new conversation context)
+  useEffect(() => {
+    setPlaceholderIndex(0);
+    setPlaceholderVisible(true);
+  }, [suggestions]);
 
   // Mic is either off or on (continuous listening)
   const [micOn, setMicOn] = useState(false);
+  const [borderActive, setBorderActive] = useState(false);
+  const prevMicOnRef = useRef(false);
   const [analyserReady, setAnalyserReady] = useState(false);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const recognitionRef = useRef<any>(null);
@@ -57,6 +83,28 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
   // Keep refs in sync
   useEffect(() => { micOnRef.current = micOn; }, [micOn]);
   useEffect(() => { isAudioPlayingRef.current = isAudioPlaying ?? false; }, [isAudioPlaying]);
+
+  // Track whether the border was triggered by mic (not text input)
+  const borderFromMicRef = useRef(false);
+  const prevIsThinkingRef = useRef(false);
+
+  // Mic turns on → start looping border animation
+  useEffect(() => {
+    if (micOn && !prevMicOnRef.current) {
+      setBorderActive(true);
+      borderFromMicRef.current = true;
+    }
+    prevMicOnRef.current = micOn;
+  }, [micOn]);
+
+  // isThinking falling edge → stop animation (only if mic triggered it)
+  useEffect(() => {
+    if (!isThinking && prevIsThinkingRef.current && borderFromMicRef.current) {
+      setBorderActive(false);
+      borderFromMicRef.current = false;
+    }
+    prevIsThinkingRef.current = isThinking ?? false;
+  }, [isThinking]);
 
   // Store latest micFftData in a ref so the animation loop can read it
   const micFftRef = useRef<number[]>([]);
@@ -300,12 +348,17 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
   void analyserReady;
 
   return (
-    <div className="w-full max-w-[500px] px-4 pb-4">
+    <div className="w-full pb-4">
+      {/* Outer wrapper — plays teal border sweep once each time mic turns on */}
+      <div
+        className={borderActive ? "mic-border-spin p-[1.5px]" : ""}
+        style={{ borderRadius: 16 }}
+      >
       <div
         className="animate-caption-in"
         style={{
           background: "var(--panel-bg)",
-          border: "1px solid var(--panel-border)",
+          border: borderActive ? "none" : "1px solid var(--panel-border)",
           borderRadius: "14px",
           boxShadow: "var(--shadow-panel)",
           backdropFilter: "blur(16px)",
@@ -353,12 +406,13 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
         {onSelectSuggestion && (
         <div className="px-4 pt-2.5 pb-3 flex items-center gap-2">
           {micOn ? (
-            /* Listening mode: mic (red, pulsing) | waveform | stop */
+            /* Listening mode: mic (pulsing) | waveform | stop */
             <>
               <button
                 type="button"
                 onClick={handleMicTap}
-                className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-red-500/30 text-red-400 animate-mic-pulse transition-all duration-200"
+                className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 animate-mic-pulse transition-all duration-200"
+                style={{ background: "rgba(131,201,219,0.2)", color: "#83C9DB" }}
                 aria-label="Stop listening"
               >
                 <MicSvg />
@@ -376,7 +430,7 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
                 <button
                   type="button"
                   onClick={onStop}
-                  className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-red-500/15 hover:bg-red-500/25 text-red-400 hover:text-red-300 transition-all duration-200"
+                  className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 icon-btn transition-all duration-200"
                   aria-label="Stop"
                 >
                   <StopSvg />
@@ -405,13 +459,22 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
                 <MicSvg />
               </button>
 
+              <div className="relative flex-1 min-w-0">
+                {!inputValue && suggestions && suggestions.length > 0 && (
+                  <span
+                    className="absolute inset-0 flex items-center px-4 text-[13px] font-mono pointer-events-none select-none transition-opacity duration-400"
+                    style={{ color: "var(--input-placeholder)", opacity: placeholderVisible ? 1 : 0 }}
+                  >
+                    {suggestions[placeholderIndex % suggestions.length]}
+                  </span>
+                )}
               <input
                 type="text"
                 value={inputValue}
                 onChange={(e) => setInputValue(e.target.value)}
-                placeholder="Type a question..."
+                placeholder={suggestions && suggestions.length > 0 ? "" : "Type a question..."}
                 maxLength={500}
-                className="flex-1 min-w-0 rounded-full px-4 py-2 text-[13px] font-mono focus:outline-none transition-colors"
+                className="w-full rounded-full px-4 py-2 text-[13px] font-mono focus:outline-none transition-colors"
                 style={{
                   background: "var(--input-bg)",
                   border: "1px solid var(--input-border)",
@@ -420,12 +483,13 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
                 onFocus={(e) => { e.currentTarget.style.borderColor = "var(--input-focus-border)"; }}
                 onBlur={(e) => { e.currentTarget.style.borderColor = "var(--input-border)"; }}
               />
+              </div>
 
               {(isThinking || isAudioPlaying) && onStop && (
                 <button
                   type="button"
                   onClick={onStop}
-                  className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 bg-red-500/15 hover:bg-red-500/25 text-red-400 hover:text-red-300 transition-all duration-200"
+                  className="w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 icon-btn transition-all duration-200"
                   aria-label="Stop"
                 >
                   <StopSvg />
@@ -435,6 +499,7 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
           )}
         </div>
         )}
+      </div>
       </div>
     </div>
   );

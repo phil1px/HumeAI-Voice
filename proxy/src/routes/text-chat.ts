@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { retrieveContext, formatContext, retrieveUserContext } from "../services/rag.js";
 import { buildSystemPrompt, UI_ACTIONS_PROMPT } from "../services/prompt-builder.js";
-import { callClaudeStream, parseClaudeJson } from "../services/claude.js";
+import { callClaude, parseClaudeJson } from "../services/claude.js";
 import {
   checkRateLimit,
   checkSessionLimit,
@@ -91,28 +91,8 @@ router.post("/text-chat", async (req: Request, res: Response) => {
     }
     messages.push({ role: "user", content: message });
 
-    // Switch to SSE streaming
-    res.setHeader("Content-Type", "text/event-stream");
-    res.setHeader("Cache-Control", "no-cache");
-    res.setHeader("Connection", "keep-alive");
-    res.flushHeaders();
-
-    const writeDelta = (text: string) => {
-      res.write(`data: ${JSON.stringify({ type: "delta", text })}\n\n`);
-    };
-
-    // Stream Claude response
-    let responseText: string;
-    try {
-      responseText = await callClaudeStream(systemPrompt, messages, writeDelta);
-    } catch (err) {
-      console.error("[text-chat] Claude stream error:", err);
-      res.write(
-        `data: ${JSON.stringify({ type: "error", message: "Something went wrong. Please try again." })}\n\n`
-      );
-      res.end();
-      return;
-    }
+    // Call Claude (non-streaming — Vercel serverless buffers SSE anyway)
+    const responseText = await callClaude(systemPrompt, messages);
 
     // Parse JSON response
     let parsed: Record<string, unknown>;
@@ -121,7 +101,7 @@ router.post("/text-chat", async (req: Request, res: Response) => {
     } catch {
       console.error("Failed to parse Claude JSON response:", responseText);
       parsed = {
-        reply_text: responseText || "I'm having trouble responding right now.",
+        reply_text: "I'm having a bit of trouble right now — try asking again.",
         tone: "neutral",
         scene: null,
         safety_flag: false,
@@ -185,8 +165,7 @@ router.post("/text-chat", async (req: Request, res: Response) => {
       })
     );
 
-    // Emit done event with full parsed response
-    const finalResponse = {
+    res.json({
       reply_text: replyText,
       tone,
       scene,
@@ -194,20 +173,10 @@ router.post("/text-chat", async (req: Request, res: Response) => {
       safety_reason: parsed.safety_reason ?? null,
       attachments,
       ...(validatedAction ? { ui_action: validatedAction } : {}),
-    };
-
-    res.write(`data: ${JSON.stringify({ type: "done", response: finalResponse })}\n\n`);
-    res.end();
+    });
   } catch (error) {
     console.error("text-chat error:", error);
-    if (!res.headersSent) {
-      res.status(500).json({ error: "Something went wrong. Please try again." });
-    } else {
-      res.write(
-        `data: ${JSON.stringify({ type: "error", message: "Something went wrong. Please try again." })}\n\n`
-      );
-      res.end();
-    }
+    res.status(500).json({ error: "Something went wrong. Please try again." });
   }
 });
 

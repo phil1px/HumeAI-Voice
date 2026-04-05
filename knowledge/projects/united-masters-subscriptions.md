@@ -7,6 +7,8 @@ case_study_slug: united-masters-subscriptions
 
 # Subscriptions — United Masters
 
+IMPORTANT CONTEXT: United Masters is a music distribution and artist services company (think Spotify/streaming royalties, distribution, artist tools). This is NOT a Web3, blockchain, or crypto company. The only Web3 role in Clint's career is Transient Labs.
+
 ## Overview
 The Subscriptions project tackled United Masters' core growth challenge: converting free-tier artists to the paid SELECT tier. As Lead Product Designer, I redesigned the entire upgrade experience across web and mobile with strategic upsell touchpoints and A/B testing.
 

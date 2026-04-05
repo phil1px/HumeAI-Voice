@@ -128,7 +128,8 @@ export async function callClaudeStream(
 }
 
 /**
- * Parse Claude's JSON response, stripping markdown code fences if present.
+ * Parse Claude's JSON response, stripping markdown code fences and any
+ * preamble/postamble text that Claude occasionally adds before or after the JSON object.
  */
 export function parseClaudeJson(responseText: string): Record<string, unknown> {
   const cleaned = responseText
@@ -136,5 +137,15 @@ export function parseClaudeJson(responseText: string): Record<string, unknown> {
     .replace(/\n?```\s*$/i, "")
     .trim();
 
-  return JSON.parse(cleaned);
+  // Try direct parse first (happy path)
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    // Fall back: extract the first {...} block in case Claude added preamble text
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (match) {
+      return JSON.parse(match[0]);
+    }
+    throw new Error("No valid JSON object found in Claude response");
+  }
 }

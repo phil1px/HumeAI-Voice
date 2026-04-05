@@ -961,10 +961,10 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
             </VideoHead>
           </div>
 
-          {/* Transcript + composer anchored together, 140px below the hero */}
-          <div className="w-full flex flex-col items-center mt-[140px]">
+          {/* Transcript + composer anchored together */}
+          <div className="w-full max-w-[500px] flex flex-col">
             {showCaptions && (
-              <div className="w-full max-w-[500px] px-4" style={{ height: 160 }}>
+              <div className="w-full" style={{ height: 160 }}>
                 <TranscriptArea
                   messages={captionMessages}
                   isThinking={state === "thinking" || isLoading}
@@ -977,10 +977,6 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
                 />
               </div>
             )}
-          </div>
-
-          {/* Composer card */}
-          <div className="w-full flex justify-center">
             <Captions
               isThinking={state === "thinking" || isLoading}
               onStop={handleStop}
@@ -993,6 +989,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
               isAudioPlaying={state === "speaking" || isPlaying}
               onToggleMemoryGraph={() => setShowMemoryGraph((v) => !v)}
               memoryGraphOpen={showMemoryGraph}
+              suggestions={showFollowUps ? currentSuggestions : undefined}
             />
           </div>
         </div>
