@@ -34,10 +34,14 @@ export async function searchKnowledge(
     const docs = (results as any).results ?? (results as any).documents ?? [];
     return docs.slice(0, limit).map(
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (d: any) => ({
-        content: d.content ?? d.text ?? d.chunk ?? "",
-        metadata: d.metadata ?? {},
-      })
+      (d: any) => {
+        // Content is nested inside chunks array (Supermemory v4 response shape)
+        const chunks = d.chunks ?? [];
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const content = chunks.map((ch: any) => ch.content ?? "").filter(Boolean).join("\n")
+          || d.content ?? d.text ?? d.chunk ?? "";
+        return { content, metadata: d.metadata ?? {} };
+      }
     );
   } catch (err) {
     console.error("[Supermemory] Knowledge search failed:", err);
