@@ -1,0 +1,14 @@
+{
+  "name": "portfolio-workspace",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "generate": "node generate-personality.js"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^0.20.0",
+    "form-data": "^4.0.0",
+    "node-fetch": "^3.3.2",
+    "supermemory": "^4.17.0"
+  }
+}
