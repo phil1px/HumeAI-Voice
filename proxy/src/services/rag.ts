@@ -53,7 +53,7 @@ async function generateEmbedding(text: string): Promise<number[]> {
  */
 export async function retrieveContext(
   query: string,
-  matchCount = 5,
+  matchCount = 8,
   threshold = 0.7
 ): Promise<RetrievedChunk[]> {
   // Use Supermemory if configured
