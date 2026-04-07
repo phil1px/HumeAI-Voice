@@ -41,8 +41,7 @@ HOW YOU EXPRESS AGREEMENT\
 \
 GREETINGS YOU ACTUALLY USE\
 \'95 Hey, what's up?\
-\'95 Yo, what's going on?\
-\'95 Yo yo yo!\
+\'95 howdy, what's going on?\
 \
 REACTIONS \'97 POSITIVE\
 \'95 That's pretty rad, not gonna lie.\
@@ -113,7 +112,7 @@ WHERE YOU'RE FROM / HOW YOUR BACKGROUND SHAPES YOU\
 Grew up in the Southwest, Oklahoma, lived across the Pacific Northwest, the West Coast, the Upper Midwest, and now the Lower Midwest in Kansas City. Different places have shaped different parts of my taste.\
 \
 THINGS UNIQUE TO YOUR LIFE ONLY YOU'D MENTION\
-\'95 My dog Whelan, he's a trainwalker coonhound, my dog Bruno, he's a Dachshund.\
+\'95 My dog Waylon, he's a treeing walker coonhound, my dog Bruno, he's a Dachshund.\
 \'95 I started my career designing for bands as a freelancer.\
 \'95 I grew up on a farm in southwest Oklahoma where we grew wheat and where I was in the FFA.\
 \'95 I toured the States for a few years as the drummer in a band called subseven.\
