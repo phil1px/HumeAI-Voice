@@ -7,8 +7,6 @@ case_study_slug: united-masters-wallet
 
 # Artist Wallet — United Masters
 
-IMPORTANT CONTEXT: United Masters is a music distribution and artist services company (think Spotify/streaming royalties, payouts, distribution). This is NOT a Web3, blockchain, or crypto company. The only Web3 role in Clint's career is Transient Labs.
-
 ## Overview
 The Artist Wallet is United Masters' financial hub where artists track streaming income, manage payouts, and access financial records. As Senior Product Designer and lead on this project, I redesigned the entire wallet experience across iOS, Android, and responsive web.
 
