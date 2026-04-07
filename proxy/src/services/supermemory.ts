@@ -50,6 +50,40 @@ export async function searchKnowledge(
 }
 
 /**
+ * Search Clint's personal narrative memories (separate container, always included).
+ */
+export async function searchPersonalMemories(
+  query: string,
+  limit = 4
+): Promise<Array<{ content: string; metadata?: Record<string, unknown> }>> {
+  const c = getClient();
+  if (!c) return [];
+
+  try {
+    const results = await c.search.documents({
+      q: query,
+      containerTags: ["clintos-memories"],
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const docs = (results as any).results ?? (results as any).documents ?? [];
+    return docs.slice(0, limit).map(
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (d: any) => {
+        const chunks = d.chunks ?? [];
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const content = chunks.map((ch: any) => ch.content ?? "").filter(Boolean).join("\n")
+          || d.content ?? d.text ?? "";
+        return { content, metadata: d.metadata ?? {} };
+      }
+    );
+  } catch (err) {
+    console.error("[Supermemory] Personal memory search failed:", err);
+    return [];
+  }
+}
+
+/**
  * Search episodic memories for a specific user.
  */
 export async function searchUserMemories(

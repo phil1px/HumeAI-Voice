@@ -3,6 +3,7 @@ import OpenAI from "openai";
 import {
   isSupermemoryEnabled,
   searchKnowledge,
+  searchPersonalMemories,
   searchUserMemories,
   getUserProfile,
 } from "./supermemory.js";
@@ -60,14 +61,27 @@ export async function retrieveContext(
   if (isSupermemoryEnabled()) {
     try {
       console.log("[RAG] Using Supermemory for knowledge retrieval");
-      const results = await searchKnowledge(query, matchCount);
-      return results.map((r) => ({
+      // Search both containers in parallel: structured knowledge + personal narratives
+      const [knowledgeResults, memoryResults] = await Promise.all([
+        searchKnowledge(query, matchCount),
+        searchPersonalMemories(query, 4),
+      ]);
+      // Merge: knowledge first, then personal memories (deduped by content)
+      const seen = new Set<string>();
+      const merged = [...knowledgeResults, ...memoryResults].filter((r) => {
+        const key = r.content.slice(0, 80);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      console.log(`[RAG] knowledge: ${knowledgeResults.length}, memories: ${memoryResults.length}, merged: ${merged.length}`);
+      return merged.map((r) => ({
         content: r.content,
         metadata: {
           source_file: (r.metadata?.source_file as string) ?? undefined,
           heading: (r.metadata?.heading as string) ?? undefined,
         },
-        similarity: 1.0, // Supermemory handles scoring internally
+        similarity: 1.0,
       }));
     } catch (err) {
       console.error("[RAG] Supermemory failed, falling back to Supabase:", err);
