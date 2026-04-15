@@ -18,7 +18,6 @@ import { RotatingSubtitle } from "./RotatingSubtitle";
 import { CaseStudyWindow } from "@/components/CaseStudyWindow/CaseStudyWindow";
 import { YouTubeWindow, extractYouTubeId } from "@/components/YouTubeWindow/YouTubeWindow";
 import { MemoryGraphWindow } from "@/components/MemoryGraphWindow/MemoryGraphWindow";
-import { ThemeToggle } from "@/components/ThemeToggle";
 
 const PROXY_URL = process.env.NEXT_PUBLIC_PROXY_URL ?? "";
 const HUME_CONFIG_ID = process.env.NEXT_PUBLIC_HUME_CONFIG_ID ?? "";
@@ -903,8 +902,6 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
 
   return (
     <div className="fixed inset-0 flex items-center justify-center overflow-hidden" style={{ background: "var(--bg)" }}>
-      <ThemeToggle />
-
       {!isActive ? (
         /* Pre-chat: vertically + horizontally centered unit */
         <div className="flex flex-col items-center animate-fade-in">
