@@ -305,7 +305,9 @@ Respond ONLY with valid JSON matching this exact schema. Do not wrap in markdown
   "safety_reason": null,
   "attachments": [],
   "memories_to_save": [],
-  "ui_action": null
+  "ui_action": null,
+  "panelState": null,
+  "projectId": null
 }
 
 Rules:
@@ -321,6 +323,14 @@ Rules:
   - Do NOT save: trivial greetings, anything already in VISITOR MEMORIES above, vague statements, or your own responses.
   - Only save genuinely useful context that would make future conversations more personal.
 - "ui_action": Optional. When the user asks to open or close a UI panel/window, include an action object here (see UI ACTIONS section below). Set to null or omit when not needed. Example: { "action": "open_all_case_studies" } or { "action": "open_case_study", "target": "transient-labs-the-lab" }.
+- "panelState": Set to switch the left content panel. Options: "idle" | "work" | "detail" | "resume" | "contact". Set when your response is primarily about one of these topics:
+  - "work" — user asks to see projects, portfolio, or design work
+  - "detail" — user asks about a specific project (ALSO set projectId)
+  - "resume" — user asks about experience, résumé, or career history
+  - "contact" — user asks how to reach Clint or get in touch
+  - "idle" — return to the default welcome state
+  - Set to null for general conversation that doesn't map to a panel.
+- "projectId": Required when panelState is "detail". Maps to: "gb" (Givebutter), "tl" (Transient Labs / Juno), "um" (UnitedMasters), "vs" (VaultShelf). Set to null otherwise.
 
 RESUME / CV RULES:
 When the user asks to see, download, or view Clint's resume or CV, ALWAYS include this attachment:

@@ -1,57 +1,32 @@
-"use client";
+'use client';
 
-import { useMemo } from "react";
+import type { PanelState } from '@/lib/panels/panelTypes';
 
 interface SuggestionChipsProps {
   onSelect: (text: string) => void;
-  messageCount: number;
+  onPanelSwitch: (state: PanelState) => void;
 }
 
-const FOLLOW_UP_POOLS = [
-  // Early conversation (after intro)
-  [
-    "Tell me about Sub Seven",
-    "What projects are you working on?",
-    "How did you get into design?",
-    "What's your design philosophy?",
-  ],
-  // Mid conversation
-  [
-    "Tell me about United Masters",
-    "What was Transient Labs like?",
-    "How do you approach product thinking?",
-    "What's your creative process?",
-  ],
-  // Later conversation
-  [
-    "What tools do you use?",
-    "How does music influence your design?",
-    "What's a project you're most proud of?",
-    "Tell me about working remotely",
-  ],
+const CHIPS: { label: string; panel?: PanelState; message: string }[] = [
+  { label: 'Show me your work', panel: 'work', message: 'Show me your work' },
+  { label: 'See résumé', panel: 'resume', message: 'See résumé' },
+  { label: 'Get in touch', panel: 'contact', message: 'Get in touch' },
+  { label: 'About you', message: 'Tell me about yourself' },
 ];
 
-export function SuggestionChips({ onSelect, messageCount }: SuggestionChipsProps) {
-  const suggestions = useMemo(() => {
-    const poolIndex = Math.min(
-      Math.floor(messageCount / 4),
-      FOLLOW_UP_POOLS.length - 1
-    );
-    const pool = FOLLOW_UP_POOLS[poolIndex];
-    // Pick 3 random suggestions from the pool
-    const shuffled = [...pool].sort(() => Math.random() - 0.5);
-    return shuffled.slice(0, 3);
-  }, [messageCount]);
-
+export function SuggestionChips({ onSelect, onPanelSwitch }: SuggestionChipsProps) {
   return (
     <div className="flex flex-wrap justify-center gap-2 max-w-lg px-4 animate-fade-in">
-      {suggestions.map((text) => (
+      {CHIPS.map(({ label, panel, message }) => (
         <button
-          key={text}
-          onClick={() => onSelect(text)}
+          key={label}
+          onClick={() => {
+            if (panel) onPanelSwitch(panel);
+            onSelect(message);
+          }}
           className="px-4 py-2 text-xs rounded-full chip-btn"
         >
-          {text}
+          {label}
         </button>
       ))}
     </div>

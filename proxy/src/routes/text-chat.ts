@@ -114,6 +114,8 @@ router.post("/text-chat", async (req: Request, res: Response) => {
     const scene = (parsed.scene as string) ?? null;
     const safetyFlag = (parsed.safety_flag as boolean) ?? false;
     const attachments = (parsed.attachments as unknown[]) ?? [];
+    const panelState = (parsed.panelState as string) ?? null;
+    const projectId = (parsed.projectId as string) ?? null;
 
     // Process memories_to_save (batch for flush on session end)
     if (parsed.memories_to_save && Array.isArray(parsed.memories_to_save)) {
@@ -173,6 +175,7 @@ router.post("/text-chat", async (req: Request, res: Response) => {
       safety_reason: parsed.safety_reason ?? null,
       attachments,
       ...(validatedAction ? { ui_action: validatedAction } : {}),
+      ...(panelState ? { panelState, ...(projectId ? { projectId } : {}) } : {}),
     });
   } catch (error) {
     console.error("text-chat error:", error);

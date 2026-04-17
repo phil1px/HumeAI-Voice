@@ -138,7 +138,7 @@ export function ChatPanel({
         <div className="px-4 pb-2">
           <SuggestionChips
             onSelect={onSendText}
-            messageCount={messages.length}
+            onPanelSwitch={() => {}}
           />
         </div>
       )}
