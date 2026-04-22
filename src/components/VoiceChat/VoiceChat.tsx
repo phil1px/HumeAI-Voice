@@ -966,6 +966,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
                   messages={captionMessages}
                   isThinking={state === "thinking" || isLoading}
                   isListening={voiceMode && !(voice?.isMuted) && state === "idle" && !greetingActiveRef.current}
+                  micFftData={micFftData}
                   audioDuration={currentAudioDuration}
                   onOpenCaseStudy={openCaseStudy}
                   onOpenYouTube={handleOpenYouTube}

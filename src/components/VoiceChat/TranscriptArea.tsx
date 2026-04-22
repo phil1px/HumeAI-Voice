@@ -7,6 +7,8 @@ interface TranscriptAreaProps {
   messages: Message[];
   isThinking?: boolean;
   isListening?: boolean;
+  /** EVI mic FFT data — when present, drives a live waveform in the listening indicator */
+  micFftData?: number[];
   audioDuration?: number;
   onOpenCaseStudy?: (slug: string, title: string) => void;
   onOpenYouTube?: (url: string, title: string) => void;
@@ -22,6 +24,7 @@ export function TranscriptArea({
   messages,
   isThinking,
   isListening,
+  micFftData,
   audioDuration,
   onOpenCaseStudy,
   onOpenYouTube,
@@ -100,20 +103,84 @@ export function TranscriptArea({
           {isListening && !isThinking && (
             <div className="mb-2.5 last:mb-0 animate-caption-entry">
               <div
-                className="text-[10px] font-mono font-semibold uppercase tracking-wider mb-0.5"
+                className="text-[10px] font-mono font-semibold uppercase tracking-wider mb-1"
                 style={{ color: "var(--text-label-user)" }}
               >
                 Listening
               </div>
-              <p className="text-[13px] font-mono leading-relaxed italic" style={{ color: "var(--text-muted)" }}>
-                Speak your question...
-              </p>
+              <MicWaveform fftData={micFftData} />
             </div>
           )}
 
         </div>
       </div>
     </div>
+  );
+}
+
+// ─── MicWaveform ──────────────────────────────────────────────────────────────
+
+/** Animated bars driven by EVI mic FFT data. Falls back to a breathing pulse when silent. */
+function MicWaveform({ fftData }: { fftData?: number[] }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const fftRef = useRef<number[]>([]);
+  const rafRef = useRef<number>(0);
+
+  useEffect(() => {
+    fftRef.current = fftData ?? [];
+  }, [fftData]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    const BAR_W = 2;
+    const GAP = 2;
+    const H = canvas.height;
+    let tick = 0;
+
+    const draw = () => {
+      const W = canvas.clientWidth;
+      if (canvas.width !== W) canvas.width = W;
+      const BAR_COUNT = Math.floor(W / (BAR_W + GAP));
+      ctx.clearRect(0, 0, W, H);
+
+      const fft = fftRef.current;
+      const hasFft = fft.length > 0;
+      const step = hasFft ? Math.max(1, Math.floor(fft.length / BAR_COUNT)) : 1;
+      tick += 0.06;
+
+      for (let i = 0; i < BAR_COUNT; i++) {
+        let val = 0;
+        if (hasFft) {
+          val = fft[i * step] ?? 0;
+        } else {
+          // Breathing idle animation
+          val = 0.06 + 0.04 * Math.sin(tick + i * 0.4);
+        }
+        const barH = Math.max(2, val * H);
+        const x = i * (BAR_W + GAP);
+        const y = (H - barH) / 2;
+        const opacity = hasFft && val > 0.05 ? 0.35 + val * 0.65 : 0.22;
+        ctx.fillStyle = `rgba(96, 165, 250, ${opacity})`;
+        ctx.fillRect(x, y, BAR_W, barH);
+      }
+      rafRef.current = requestAnimationFrame(draw);
+    };
+
+    rafRef.current = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(rafRef.current);
+  }, []);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      width={300}
+      height={20}
+      style={{ width: "100%", height: 20, display: "block" }}
+    />
   );
 }
 
