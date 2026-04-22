@@ -77,7 +77,12 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   const [showMemoryGraph, setShowMemoryGraph] = useState(false);
   const [currentAudioDuration, setCurrentAudioDuration] = useState<number | undefined>(undefined);
   const [currentPlaybackRate, setCurrentPlaybackRate] = useState(1.0);
+  /** Non-null when EVI has a detectable problem (mic blocked, socket dropped, etc.) */
+  const [eviError, setEviError] = useState<"mic-denied" | "disconnected" | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** Latest micFft stored in a ref so timer callbacks always read a fresh value */
+  const micFftRef = useRef<number[]>([]);
+  const micCheckTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Session ID for pending actions polling.
   // Must match what the proxy uses. When EVI calls /chat/completions,
   // Hume doesn't forward custom headers, so the proxy defaults to "evi-default".
@@ -140,6 +145,8 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   // FFT adapter for AudioReactiveOverlay
   const fftData = voice?.fft ?? [];
   const micFftData = voice?.micFft ?? [];
+  // Keep ref current so timer/async callbacks always read the latest FFT data
+  micFftRef.current = micFftData;
   const analysis = useSDKAudioAnalysis(fftData);
   const isPlaying = voice?.isPlaying ?? false;
 
@@ -528,6 +535,22 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   // Track the message we sent to EVI so we can fall back if no response comes
   const eviSentMessageRef = useRef<string | null>(null);
 
+  /**
+   * Fetch a fresh Hume access token right before connecting.
+   * The page-load token has a short TTL — refreshing here prevents silent auth failures
+   * when the user takes time before clicking Chat.
+   */
+  const refreshAccessToken = useCallback(async (): Promise<string> => {
+    try {
+      const res = await fetch("/api/hume-token");
+      if (res.ok) {
+        const data = await res.json() as { token?: string };
+        if (data.token) return data.token;
+      }
+    } catch { /* fall through to page-load token */ }
+    return accessToken ?? "";
+  }, [accessToken]);
+
   const startVoiceWithFallback = useCallback(
     async (message: string) => {
       if (!voice || !accessToken || !HUME_CONFIG_ID) {
@@ -542,8 +565,10 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       pendingMessageRef.current = message;
 
       try {
+        // Refresh token right before connecting — page-load token may have expired
+        const freshToken = await refreshAccessToken();
         await voice.connect({
-          auth: { type: "accessToken", value: accessToken },
+          auth: { type: "accessToken", value: freshToken },
           configId: HUME_CONFIG_ID,
         });
 
@@ -580,7 +605,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
         }
       }, 8000);
     },
-    [voice, accessToken, startThinking, sendTextMessage]
+    [voice, accessToken, refreshAccessToken, startThinking, sendTextMessage]
   );
 
   // Clear timeout when connection succeeds
@@ -590,6 +615,46 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       connectionTimeoutRef.current = null;
     }
   }, [voice?.status.value]);
+
+  // Detect EVI disconnect while voiceMode is still true — avoids phantom "Listening" state
+  useEffect(() => {
+    if (!isActive || greetingActiveRef.current) return;
+    if (voice?.status.value === "disconnected" && voiceMode) {
+      console.warn("[VoiceChat] EVI disconnected unexpectedly — resetting voice mode");
+      setVoiceMode(false);
+      setEviError("disconnected");
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voice?.status.value, voiceMode, isActive]);
+
+  // Silent mic detection: after 4 s in voiceMode, check if any audio is actually being captured
+  useEffect(() => {
+    if (!voiceMode) {
+      if (micCheckTimerRef.current) {
+        clearTimeout(micCheckTimerRef.current);
+        micCheckTimerRef.current = null;
+      }
+      setEviError(null);
+      return;
+    }
+
+    micCheckTimerRef.current = setTimeout(async () => {
+      const hasAudio = micFftRef.current.some((v) => Math.abs(v) > 0.008);
+      if (!hasAudio) {
+        try {
+          const result = await navigator.permissions.query({ name: "microphone" as PermissionName });
+          if (result.state === "denied") setEviError("mic-denied");
+        } catch { /* Safari doesn't support Permissions API */ }
+      }
+    }, 4000);
+
+    return () => {
+      if (micCheckTimerRef.current) {
+        clearTimeout(micCheckTimerRef.current);
+        micCheckTimerRef.current = null;
+      }
+    };
+  }, [voiceMode]);
 
   const GREETINGS = [
     "Hey there! I'm Clint's digital twin — a conversational version of him here on his portfolio site. I'm here to chat about his design work, creative process, and background. What would you like to know?",
@@ -699,8 +764,11 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       // which we want to suppress (we already played our own)
       voice.muteAudio();
 
+      // Refresh token right before connecting — page-load token may have expired
+      // (greeting TTS + user idle time can push past the token TTL)
+      const freshToken = await refreshAccessToken();
       await voice.connect({
-        auth: { type: "accessToken", value: accessToken },
+        auth: { type: "accessToken", value: freshToken },
         configId: HUME_CONFIG_ID,
       });
       console.log("[VoiceChat] EVI connected — mic active, isMuted:", voice.isMuted);
@@ -715,7 +783,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       console.warn("[VoiceChat] EVI connect failed:", err);
       hasConnectedRef.current = false;
     }
-  }, [voice, accessToken]);
+  }, [voice, accessToken, refreshAccessToken]);
 
   // Play a canned greeting — fetch audio first, then play in sync with video
   const greetingTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -836,6 +904,11 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
     startingRef.current = false;
     eviSentMessageRef.current = null;
     hasConnectedRef.current = false;
+    setEviError(null);
+    if (micCheckTimerRef.current) {
+      clearTimeout(micCheckTimerRef.current);
+      micCheckTimerRef.current = null;
+    }
     hasUserSpokenRef.current = false;
     goIdle();
     resetConversation();
@@ -957,6 +1030,17 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
               />
             </VideoHead>
           </div>
+
+          {/* EVI error banner — shown when mic is blocked or socket dropped */}
+          {eviError && (
+            <div className="w-full max-w-[500px] px-4 py-1.5">
+              <p className="text-[11px] font-mono" style={{ color: "rgba(251,191,36,0.85)" }}>
+                {eviError === "mic-denied"
+                  ? "⚠ Microphone blocked — grant mic access in browser settings, then reconnect."
+                  : "⚠ Voice disconnected — you can still type your question below."}
+              </p>
+            </div>
+          )}
 
           {/* Transcript + composer anchored together */}
           <div className="w-full max-w-[500px] flex flex-col">
