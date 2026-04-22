@@ -19,11 +19,21 @@ const allowedOrigins = (process.env.ALLOWED_ORIGINS ?? "http://localhost:3000")
   .split(",")
   .map((o) => o.trim());
 
+function isAllowedOrigin(origin: string): boolean {
+  // Exact match against configured list
+  if (allowedOrigins.includes(origin)) return true;
+  // Allow any Vercel deployment of this project (covers preview + production aliases)
+  if (/^https:\/\/portfolio-workspace-[a-z0-9]+-mcmnmns-projects\.vercel\.app$/.test(origin)) return true;
+  if (origin === "https://portfolio-workspace-swart.vercel.app") return true;
+  if (origin === "https://portfolio-workspace-git-main-mcmnmns-projects.vercel.app") return true;
+  return false;
+}
+
 app.use(
   cors({
     origin: (origin, callback) => {
       // Allow requests with no origin (curl, server-to-server)
-      if (!origin || allowedOrigins.includes(origin)) {
+      if (!origin || isAllowedOrigin(origin)) {
         callback(null, true);
       } else {
         console.warn(`CORS blocked origin: ${origin}`);
