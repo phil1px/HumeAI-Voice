@@ -538,24 +538,25 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   const eviSentMessageRef = useRef<string | null>(null);
 
   /**
-   * Fetch a fresh Hume access token right before connecting.
+   * Fetch a fresh Hume access token right before connecting, along with the
+   * server-side voice clone ID so it never leaks into the JS bundle.
    * The page-load token has a short TTL — refreshing here prevents silent auth failures
    * when the user takes time before clicking Chat.
    */
-  const refreshAccessToken = useCallback(async (): Promise<string> => {
+  const refreshAccessToken = useCallback(async (): Promise<{ token: string; voiceId: string | null }> => {
     try {
       const res = await fetch("/api/hume-token");
       if (res.ok) {
-        const data = await res.json() as { token?: string };
-        if (data.token) return data.token;
+        const data = await res.json() as { token?: string; voiceId?: string | null };
+        if (data.token) return { token: data.token, voiceId: data.voiceId ?? null };
       }
     } catch { /* fall through to page-load token */ }
-    return accessToken ?? "";
+    return { token: accessToken ?? "", voiceId: null };
   }, [accessToken]);
 
   const startVoiceWithFallback = useCallback(
     async (message: string) => {
-      if (!voice || !accessToken || !HUME_CONFIG_ID) {
+      if (!voice || !accessToken) {
         // No EVI available — go straight to text
         setVoiceMode(false);
         startThinking();
@@ -567,12 +568,16 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       pendingMessageRef.current = message;
 
       try {
-        // Refresh token right before connecting — page-load token may have expired
-        const freshToken = await refreshAccessToken();
-        await voice.connect({
+        // Refresh token right before connecting — also retrieves the server-side voice clone ID
+        const { token: freshToken, voiceId } = await refreshAccessToken();
+        const connectOpts: Parameters<typeof voice.connect>[0] = {
           auth: { type: "accessToken", value: freshToken },
-          configId: HUME_CONFIG_ID,
-        });
+          // Override the config's voice with our own voice clone so EVI always speaks
+          // in Clint's voice regardless of what voice the EVI config has assigned
+          ...(voiceId ? { sessionSettings: { type: "session_settings" as const, voiceId } } : {}),
+        };
+        if (HUME_CONFIG_ID) connectOpts.configId = HUME_CONFIG_ID;
+        await voice.connect(connectOpts);
 
         // Send pending message now that connection is established
         if (pendingMessageRef.current) {
@@ -790,13 +795,16 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       // which we want to suppress (we already played our own)
       voice.muteAudio();
 
-      // Refresh token right before connecting — page-load token may have expired
-      // (greeting TTS + user idle time can push past the token TTL)
-      const freshToken = await refreshAccessToken();
-      console.log("[VoiceChat] Connecting EVI — configId:", HUME_CONFIG_ID || "(none — using account default)", "token prefix:", freshToken ? freshToken.substring(0, 12) + "…" : "(null)");
+      // Refresh token right before connecting — also retrieves the server-side voice clone ID.
+      // The page-load token has a short TTL; greeting TTS + user idle time can push past it.
+      const { token: freshToken, voiceId } = await refreshAccessToken();
+      console.log("[VoiceChat] Connecting EVI — configId:", HUME_CONFIG_ID || "(none — using account default)", "voiceId:", voiceId || "(none)", "token prefix:", freshToken ? freshToken.substring(0, 12) + "…" : "(null)");
       // Pass configId only when set — omitting it uses the account's default EVI config
       const connectOpts: Parameters<typeof voice.connect>[0] = {
         auth: { type: "accessToken", value: freshToken },
+        // Override the config's voice with our own voice clone — ensures EVI always speaks
+        // in Clint's voice regardless of what voice the EVI config has assigned
+        ...(voiceId ? { sessionSettings: { type: "session_settings" as const, voiceId } } : {}),
       };
       if (HUME_CONFIG_ID) connectOpts.configId = HUME_CONFIG_ID;
       await voice.connect(connectOpts);
