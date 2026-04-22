@@ -13,6 +13,6 @@ export async function GET() {
   }
   return NextResponse.json({
     token,
-    voiceId: process.env.HUME_VOICE_ID ?? null,
+    voiceId: process.env.HUME_VOICE_ID?.trim() ?? null,
   });
 }
