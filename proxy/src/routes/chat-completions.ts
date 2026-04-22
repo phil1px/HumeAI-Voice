@@ -189,6 +189,9 @@ router.post("/chat/completions", async (req: Request, res: Response) => {
         tone,
         scene,
         safety_flag: safetyFlag,
+        ui_action: parsed.ui_action ?? null,
+        attachments_count: attachments.length,
+        attachments_types: (attachments as Array<{ type: string }>).map((a) => a.type),
         timestamp: new Date().toISOString(),
       })
     );
