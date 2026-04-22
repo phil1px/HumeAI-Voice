@@ -976,13 +976,20 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   // Stop ClintOS mid-response — cancels fetch, stops audio, goes idle
   const handleStop = useCallback(() => {
     cancelMessage();
+    // Stop text-mode TTS audio
     if (audioRef.current) {
       audioRef.current.pause();
       audioRef.current = null;
     }
-    voice?.unmute();
+    // Stop EVI audio output (mutes the speaker, not the mic)
+    if (voiceMode && voice) {
+      voice.muteAudio();
+      // Re-enable after a tick so EVI can still receive future responses
+      setTimeout(() => voice.unmuteAudio(), 50);
+    }
+    voice?.unmute(); // keep mic active
     goIdle();
-  }, [cancelMessage, voice, goIdle]);
+  }, [cancelMessage, voice, voiceMode, goIdle]);
 
   const activeClip = getVideoClip(state, currentTone, currentScene);
 
