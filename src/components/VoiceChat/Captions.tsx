@@ -277,13 +277,11 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
     recognition.onerror = (event: any) => {
       console.warn("[Mic] SpeechRecognition error:", event.error);
       isRestartingRef.current = false;
-      // Don't retry terminal or infrastructure errors — retrying causes an infinite loop
+      // Terminal / infrastructure errors — set state to idle so onend doesn't restart the loop
       const noRetry = ["not-allowed", "service-not-allowed", "network", "aborted"];
-      if (
-        micOnRef.current &&
-        recognitionStateRef.current === "active" &&
-        !noRetry.includes(event.error)
-      ) {
+      if (noRetry.includes(event.error)) {
+        recognitionStateRef.current = "idle";
+      } else if (micOnRef.current && recognitionStateRef.current === "active") {
         try { recognition.start(); } catch { /* already restarting */ }
       }
     };
