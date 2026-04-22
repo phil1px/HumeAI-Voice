@@ -23,9 +23,15 @@ function isAllowedOrigin(origin: string): boolean {
   // Exact match against configured list
   if (allowedOrigins.includes(origin)) return true;
   // Allow any Vercel deployment of this project (covers preview + production aliases)
+  // Matches: portfolio-workspace-<hash>-mcmnmns-projects.vercel.app
   if (/^https:\/\/portfolio-workspace-[a-z0-9]+-mcmnmns-projects\.vercel\.app$/.test(origin)) return true;
-  if (origin === "https://portfolio-workspace-swart.vercel.app") return true;
-  if (origin === "https://portfolio-workspace-git-main-mcmnmns-projects.vercel.app") return true;
+  // Stable Vercel project aliases (no hash segment)
+  const stableAliases = [
+    "https://portfolio-workspace-swart.vercel.app",
+    "https://portfolio-workspace-mcmnmns-projects.vercel.app",
+    "https://portfolio-workspace-git-main-mcmnmns-projects.vercel.app",
+  ];
+  if (stableAliases.includes(origin)) return true;
   return false;
 }
 
