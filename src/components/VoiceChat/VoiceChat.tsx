@@ -510,6 +510,8 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   }, [isActive]);
 
   const hasConnectedRef = useRef(false);
+  /** True once EVI status has reached "connected" — prevents false disconnect on initial setVoiceMode(true) */
+  const wasEverConnectedRef = useRef(false);
 
   // Send queued message once EVI socket opens
   // Use status.value ('connected') as it's more reliable than readyState
@@ -616,12 +618,23 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
     }
   }, [voice?.status.value]);
 
+  // Track when EVI achieves a real connection so we can distinguish genuine disconnects
+  // from the initial "disconnected" state that's present before connect() is called.
+  useEffect(() => {
+    if (voice?.status.value === "connected") {
+      wasEverConnectedRef.current = true;
+    }
+  }, [voice?.status.value]);
+
   // Detect EVI disconnect/error while voiceMode is true — avoids phantom "Listening" state.
   // The SDK uses BOTH "disconnected" and "error" as terminal states; check both.
+  // wasEverConnectedRef guards against false positives: immediately after setVoiceMode(true)
+  // the React-rendered status can still be "disconnected" (before the WS open fires).
   useEffect(() => {
     if (!isActive || greetingActiveRef.current) return;
     const s = voice?.status.value;
-    if ((s === "disconnected" || s === "error") && voiceMode) {
+    if ((s === "disconnected" || s === "error") && voiceMode && wasEverConnectedRef.current) {
+      wasEverConnectedRef.current = false;
       console.warn("[VoiceChat] EVI status became", s, "— error:", voice?.error, "mic?", voice?.isMicrophoneError);
       setVoiceMode(false);
       setEviError(voice?.isMicrophoneError ? "mic-denied" : "disconnected");
@@ -632,7 +645,8 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   // Also catch when voice.isError flips on — SDK sets this for socket/audio/mic failures
   // before the status necessarily transitions to "error"
   useEffect(() => {
-    if (!voice?.isError || !isActive || !voiceMode) return;
+    if (!voice?.isError || !isActive || !voiceMode || !wasEverConnectedRef.current) return;
+    wasEverConnectedRef.current = false;
     console.warn("[VoiceChat] voice.isError=true — reason:", voice.error?.reason, "type:", voice.error?.type);
     setVoiceMode(false);
     setEviError(voice.isMicrophoneError ? "mic-denied" : "disconnected");
@@ -917,6 +931,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
     startingRef.current = false;
     eviSentMessageRef.current = null;
     hasConnectedRef.current = false;
+    wasEverConnectedRef.current = false;
     setEviError(null);
     if (micCheckTimerRef.current) {
       clearTimeout(micCheckTimerRef.current);

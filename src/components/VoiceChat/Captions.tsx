@@ -277,11 +277,12 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
     recognition.onerror = (event: any) => {
       console.warn("[Mic] SpeechRecognition error:", event.error);
       isRestartingRef.current = false;
+      // Don't retry terminal or infrastructure errors — retrying causes an infinite loop
+      const noRetry = ["not-allowed", "service-not-allowed", "network", "aborted"];
       if (
         micOnRef.current &&
         recognitionStateRef.current === "active" &&
-        event.error !== "not-allowed" &&
-        event.error !== "service-not-allowed"
+        !noRetry.includes(event.error)
       ) {
         try { recognition.start(); } catch { /* already restarting */ }
       }
@@ -300,23 +301,25 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
   }, [onSelectSuggestion, stopMicStream]);
 
   const handleMicTap = useCallback(async () => {
+    // When EVI is active it listens continuously — tap-to-speak would mute EVI and start
+    // browser SpeechRecognition unnecessarily, causing infinite "network" error retries.
+    if (voiceMode) return;
+
     if (micOn) {
       recognitionStateRef.current = "idle";
       isRestartingRef.current = false;
       try { recognitionRef.current?.abort(); } catch { /* ignore */ }
       recognitionRef.current = null;
       stopMicStream();
-      if (voiceMode) onUnmuteEVIMic?.();
       setMicOn(false);
       setInputValue("");
       pendingTranscriptRef.current = "";
     } else {
-      if (voiceMode) onMuteEVIMic?.();
       await startMicStream();
       startRecognition();
       setMicOn(true);
     }
-  }, [micOn, voiceMode, onUnmuteEVIMic, onMuteEVIMic, startMicStream, startRecognition, stopMicStream]);
+  }, [micOn, voiceMode, startMicStream, startRecognition, stopMicStream]);
 
   // Suspend/resume SpeechRecognition around TTS playback
   useEffect(() => {
@@ -450,6 +453,7 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
               }}
               className="flex items-center gap-2 w-full min-w-0"
             >
+              {!voiceMode && (
               <button
                 type="button"
                 onClick={handleMicTap}
@@ -458,6 +462,7 @@ export function Captions({ isThinking, onStop, onClose, onSelectSuggestion, voic
               >
                 <MicSvg />
               </button>
+            )}
 
               <div className="relative flex-1 min-w-0">
                 {!inputValue && suggestions && suggestions.length > 0 && (
