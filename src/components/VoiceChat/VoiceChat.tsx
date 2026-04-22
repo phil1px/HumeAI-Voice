@@ -783,7 +783,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
 
   // Connect EVI after greeting finishes — called from the greeting completion callback
   const connectEVI = useCallback(async () => {
-    if (!voice || !accessToken || !HUME_CONFIG_ID || hasConnectedRef.current) return;
+    if (!voice || !accessToken || hasConnectedRef.current) return;
     hasConnectedRef.current = true;
     try {
       // Mute EVI audio before connecting — EVI may auto-generate a greeting
@@ -793,11 +793,13 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       // Refresh token right before connecting — page-load token may have expired
       // (greeting TTS + user idle time can push past the token TTL)
       const freshToken = await refreshAccessToken();
-      console.log("[VoiceChat] Connecting EVI — configId:", HUME_CONFIG_ID || "(empty!)", "token prefix:", freshToken ? freshToken.substring(0, 12) + "…" : "(null)");
-      await voice.connect({
+      console.log("[VoiceChat] Connecting EVI — configId:", HUME_CONFIG_ID || "(none — using account default)", "token prefix:", freshToken ? freshToken.substring(0, 12) + "…" : "(null)");
+      // Pass configId only when set — omitting it uses the account's default EVI config
+      const connectOpts: Parameters<typeof voice.connect>[0] = {
         auth: { type: "accessToken", value: freshToken },
-        configId: HUME_CONFIG_ID,
-      });
+      };
+      if (HUME_CONFIG_ID) connectOpts.configId = HUME_CONFIG_ID;
+      await voice.connect(connectOpts);
       console.log("[VoiceChat] voice.connect() resolved — status:", voice.status.value, "isError:", voice.isError, "error:", voice.error, "isMuted:", voice.isMuted);
       voice.unmute(); // ensure mic is active regardless of SDK default state
       setVoiceMode(true);
