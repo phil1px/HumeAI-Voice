@@ -568,13 +568,10 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       pendingMessageRef.current = message;
 
       try {
-        // Refresh token right before connecting — also retrieves the server-side voice clone ID
-        const { token: freshToken, voiceId } = await refreshAccessToken();
+        // Refresh token right before connecting
+        const { token: freshToken } = await refreshAccessToken();
         const connectOpts: Parameters<typeof voice.connect>[0] = {
           auth: { type: "accessToken", value: freshToken },
-          // Inject voice clone ID so EVI always speaks in Clint's voice regardless of
-          // what voice the EVI config has assigned in the Hume dashboard
-          ...(voiceId ? { sessionSettings: { type: "session_settings" as const, voiceId } } : {}),
         };
         if (HUME_CONFIG_ID) connectOpts.configId = HUME_CONFIG_ID;
         await voice.connect(connectOpts);
@@ -795,16 +792,12 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       // which we want to suppress (we already played our own)
       voice.muteAudio();
 
-      // Refresh token right before connecting — also retrieves the server-side voice clone ID.
+      // Refresh token right before connecting.
       // The page-load token has a short TTL; greeting TTS + user idle time can push past it.
-      const { token: freshToken, voiceId } = await refreshAccessToken();
-      console.log("[VoiceChat] Connecting EVI — configId:", HUME_CONFIG_ID || "(none)", "voiceId:", voiceId || "(none)", "token prefix:", freshToken ? freshToken.substring(0, 12) + "…" : "(null)");
-      // Pass configId only when set — omitting it uses the account's default EVI config
+      const { token: freshToken } = await refreshAccessToken();
+      console.log("[VoiceChat] Connecting EVI — configId:", HUME_CONFIG_ID || "(none)", "token prefix:", freshToken ? freshToken.substring(0, 12) + "…" : "(null)");
       const connectOpts: Parameters<typeof voice.connect>[0] = {
         auth: { type: "accessToken", value: freshToken },
-        // Inject voice clone ID so EVI always speaks in Clint's voice regardless of
-        // what voice the EVI config has assigned in the Hume dashboard
-        ...(voiceId ? { sessionSettings: { type: "session_settings" as const, voiceId } } : {}),
       };
       if (HUME_CONFIG_ID) connectOpts.configId = HUME_CONFIG_ID;
       await voice.connect(connectOpts);
