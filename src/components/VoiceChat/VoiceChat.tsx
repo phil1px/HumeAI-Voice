@@ -616,16 +616,28 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
     }
   }, [voice?.status.value]);
 
-  // Detect EVI disconnect while voiceMode is still true — avoids phantom "Listening" state
+  // Detect EVI disconnect/error while voiceMode is true — avoids phantom "Listening" state.
+  // The SDK uses BOTH "disconnected" and "error" as terminal states; check both.
   useEffect(() => {
     if (!isActive || greetingActiveRef.current) return;
-    if (voice?.status.value === "disconnected" && voiceMode) {
-      console.warn("[VoiceChat] EVI disconnected unexpectedly — resetting voice mode");
+    const s = voice?.status.value;
+    if ((s === "disconnected" || s === "error") && voiceMode) {
+      console.warn("[VoiceChat] EVI status became", s, "— error:", voice?.error, "mic?", voice?.isMicrophoneError);
       setVoiceMode(false);
-      setEviError("disconnected");
+      setEviError(voice?.isMicrophoneError ? "mic-denied" : "disconnected");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voice?.status.value, voiceMode, isActive]);
+
+  // Also catch when voice.isError flips on — SDK sets this for socket/audio/mic failures
+  // before the status necessarily transitions to "error"
+  useEffect(() => {
+    if (!voice?.isError || !isActive || !voiceMode) return;
+    console.warn("[VoiceChat] voice.isError=true — reason:", voice.error?.reason, "type:", voice.error?.type);
+    setVoiceMode(false);
+    setEviError(voice.isMicrophoneError ? "mic-denied" : "disconnected");
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voice?.isError, voiceMode, isActive]);
 
   // Silent mic detection: after 4 s in voiceMode, check if any audio is actually being captured
   useEffect(() => {
@@ -771,7 +783,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
         auth: { type: "accessToken", value: freshToken },
         configId: HUME_CONFIG_ID,
       });
-      console.log("[VoiceChat] EVI connected — mic active, isMuted:", voice.isMuted);
+      console.log("[VoiceChat] voice.connect() resolved — status:", voice.status.value, "isError:", voice.isError, "error:", voice.error, "isMuted:", voice.isMuted);
       voice.unmute(); // ensure mic is active regardless of SDK default state
       setVoiceMode(true);
 
@@ -1037,7 +1049,16 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
               <p className="text-[11px] font-mono" style={{ color: "rgba(251,191,36,0.85)" }}>
                 {eviError === "mic-denied"
                   ? "⚠ Microphone blocked — grant mic access in browser settings, then reconnect."
-                  : "⚠ Voice disconnected — you can still type your question below."}
+                  : `⚠ Voice unavailable${voice?.error?.reason ? ` (${voice.error.reason})` : ""} — you can still type below.`}
+              </p>
+            </div>
+          )}
+
+          {/* EVI connecting indicator — shown while socket is establishing */}
+          {voiceMode && voice?.status.value === "connecting" && (
+            <div className="w-full max-w-[500px] px-4 py-1.5">
+              <p className="text-[11px] font-mono" style={{ color: "rgba(255,255,255,0.35)" }}>
+                Connecting voice…
               </p>
             </div>
           )}
@@ -1049,7 +1070,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
                 <TranscriptArea
                   messages={captionMessages}
                   isThinking={state === "thinking" || isLoading}
-                  isListening={voiceMode && !(voice?.isMuted) && state === "idle" && !greetingActiveRef.current}
+                  isListening={voiceMode && voice?.status.value === "connected" && !(voice?.isMuted) && state === "idle" && !greetingActiveRef.current}
                   micFftData={micFftData}
                   audioDuration={currentAudioDuration}
                   onOpenCaseStudy={openCaseStudy}
