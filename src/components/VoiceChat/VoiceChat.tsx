@@ -779,6 +779,7 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       // Refresh token right before connecting — page-load token may have expired
       // (greeting TTS + user idle time can push past the token TTL)
       const freshToken = await refreshAccessToken();
+      console.log("[VoiceChat] Connecting EVI — configId:", HUME_CONFIG_ID || "(empty!)", "token prefix:", freshToken ? freshToken.substring(0, 12) + "…" : "(null)");
       await voice.connect({
         auth: { type: "accessToken", value: freshToken },
         configId: HUME_CONFIG_ID,
