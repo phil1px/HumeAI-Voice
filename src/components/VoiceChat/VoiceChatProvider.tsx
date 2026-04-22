@@ -3,7 +3,7 @@
 import { useCallback } from "react";
 import dynamic from "next/dynamic";
 import { VoiceProvider, useVoice } from "@humeai/voice-react";
-import type { VoiceContextType } from "@humeai/voice-react";
+import type { VoiceContextType, CloseEvent as EviCloseEvent } from "@humeai/voice-react";
 
 const VoiceChatInner = dynamic(
   () => import("./VoiceChat").then((m) => ({ default: m.VoiceChat })),
@@ -30,11 +30,11 @@ export function VoiceChatProvider({ accessToken }: VoiceChatProviderProps) {
   }, []);
 
   const handleOpen = useCallback(() => {
-    console.log("[EVI] WebSocket connected");
+    console.log("[EVI] WebSocket OPEN — connection established ✓");
   }, []);
 
-  const handleClose = useCallback(() => {
-    console.log("[EVI] WebSocket closed");
+  const handleClose = useCallback((event: EviCloseEvent) => {
+    console.warn("[EVI] WebSocket CLOSED — code:", event.code, "reason:", JSON.stringify(event.reason));
   }, []);
 
   const handleMessage = useCallback((msg: unknown) => {
