@@ -81,10 +81,6 @@ export interface ConversationResponse {
     action: string;
     target: string | null;
   };
-  /** Left panel state to switch to */
-  panelState?: "idle" | "work" | "detail" | "resume" | "contact" | null;
-  /** Required when panelState === "detail" */
-  projectId?: "gb" | "tl" | "um" | "vs" | null;
 }
 
 /** Request body for /api/ask-clint */

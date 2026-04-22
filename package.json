@@ -16,7 +16,6 @@
     "@supabase/supabase-js": "^2.99.2",
     "@supermemory/memory-graph": "^0.2.0",
     "dotenv": "^17.3.1",
-    "framer-motion": "^12.38.0",
     "glob": "^13.0.6",
     "gray-matter": "^4.0.3",
     "hume": "^0.15.15",

@@ -20,8 +20,6 @@ export interface UIAction {
   action: string;
   target: string | null;
   timestamp: number;
-  /** Optional extra payload (e.g. projectId for set_panel action) */
-  projectId?: string;
 }
 
 // Strict allowlist of actions Clint OS can trigger

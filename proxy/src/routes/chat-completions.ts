@@ -179,25 +179,6 @@ router.post("/chat/completions", async (req: Request, res: Response) => {
       }
     }
 
-    // Queue panel state switch for frontend to pick up via pending-actions poll
-    if (parsed.panelState && typeof parsed.panelState === "string") {
-      const validPanelStates = ["idle", "work", "detail", "resume", "contact"];
-      if (validPanelStates.includes(parsed.panelState)) {
-        const panelAction: import("../services/action-store.js").UIAction = {
-          action: "set_panel",
-          target: parsed.panelState as string,
-          timestamp: Date.now(),
-        };
-        if (parsed.panelState === "detail" && parsed.projectId && typeof parsed.projectId === "string") {
-          const validProjectIds = ["gb", "tl", "um", "vs"];
-          if (validProjectIds.includes(parsed.projectId as string)) {
-            panelAction.projectId = parsed.projectId as string;
-          }
-        }
-        queueAction(sessionId, panelAction);
-      }
-    }
-
     // Audit log
     console.log(
       JSON.stringify({

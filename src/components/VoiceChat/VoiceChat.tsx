@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef, useMemo } from "react";
-import { motion } from "framer-motion";
 import type { VoiceContextType } from "./VoiceChatProvider";
 import { VideoHead, type VideoClip } from "@/components/VideoHead/VideoHead";
 import { AudioReactiveOverlay } from "@/components/AudioReactiveOverlay/AudioReactiveOverlay";
@@ -9,14 +8,16 @@ import { useSDKAudioAnalysis } from "@/hooks/useSDKAudioAnalysis";
 import { useConversation, type Message } from "@/hooks/useConversation";
 import { usePendingActions } from "@/hooks/usePendingActions";
 import { useChatState } from "@/components/ChatWidget/useChatState";
+import { ChatPanel } from "@/components/ChatPanel/ChatPanel";
+import { ControlBar } from "./ControlBar";
+import { Captions } from "./Captions";
 import { TranscriptArea } from "./TranscriptArea";
+import { VoiceCommandsInfo } from "./VoiceCommandsInfo";
 import { SuggestionChips } from "./SuggestionChips";
+import { RotatingSubtitle } from "./RotatingSubtitle";
 import { CaseStudyWindow } from "@/components/CaseStudyWindow/CaseStudyWindow";
 import { YouTubeWindow, extractYouTubeId } from "@/components/YouTubeWindow/YouTubeWindow";
 import { MemoryGraphWindow } from "@/components/MemoryGraphWindow/MemoryGraphWindow";
-import { LeftPanel } from "@/components/LeftPanel/LeftPanel";
-import { usePanelState } from "@/hooks/usePanelState";
-import { SLUG_TO_PROJECT_ID, type PanelState, type ProjectId } from "@/lib/panels/panelTypes";
 
 const PROXY_URL = process.env.NEXT_PUBLIC_PROXY_URL ?? "";
 const HUME_CONFIG_ID = process.env.NEXT_PUBLIC_HUME_CONFIG_ID ?? "";
@@ -111,9 +112,6 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       openYouTubeVideo(videoId, title);
     }
   }, [openYouTubeVideo]);
-
-  // Panel state machine for the left content panel
-  const { panelState, activeProject, transcript, dotsActive, tealFlash, switchPanel } = usePanelState();
 
   const hasEVI = !!voice;
   const [voiceMode, setVoiceMode] = useState(false);
@@ -363,26 +361,16 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
           break;
         case "open_case_study": {
           const slug = action.target;
-          if (slug) {
-            const pid = SLUG_TO_PROJECT_ID[slug];
-            if (pid) {
-              switchPanel("detail", pid);
-            } else if (CASE_STUDY_TITLES[slug]) {
-              openCaseStudy(slug, CASE_STUDY_TITLES[slug]);
-            }
+          if (slug && CASE_STUDY_TITLES[slug]) {
+            openCaseStudy(slug, CASE_STUDY_TITLES[slug]);
           }
           break;
         }
         case "open_all_case_studies":
-          // Switch to the work grid when all case studies are requested
-          switchPanel("work");
+          Object.entries(CASE_STUDY_TITLES).forEach(([slug, title]) => {
+            openCaseStudy(slug, title);
+          });
           break;
-        case "set_panel": {
-          const target = action.target as PanelState;
-          const pid = (action as { action: string; target: string | null; projectId?: string }).projectId as ProjectId | undefined;
-          if (target) switchPanel(target, pid);
-          break;
-        }
         case "close_window":
           switch (action.target) {
             case "memory_graph":
@@ -440,26 +428,13 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
       executeUIAction(lastResponse.ui_action);
     }
 
-    // Switch left panel based on AI's panelState field
-    if (lastResponse.panelState) {
-      switchPanel(
-        lastResponse.panelState as PanelState,
-        (lastResponse.projectId as ProjectId | undefined) ?? undefined
-      );
-    }
-
     const replyText = lastResponse.reply_text;
 
     // Collect attachment windows to open once the response is fully delivered
     const openAttachmentWindows = () => {
       for (const att of lastResponse.attachments ?? []) {
-        if (att.type === "case_study") {
-          const pid = SLUG_TO_PROJECT_ID[att.url];
-          if (pid) {
-            switchPanel("detail", pid);
-          } else if (CASE_STUDY_TITLES[att.url]) {
-            openCaseStudy(att.url, CASE_STUDY_TITLES[att.url]);
-          }
+        if (att.type === "case_study" && CASE_STUDY_TITLES[att.url]) {
+          openCaseStudy(att.url, CASE_STUDY_TITLES[att.url]);
         } else if (att.type === "youtube") {
           const vid = extractYouTubeId(att.url);
           if (vid) openYouTubeVideo(vid, att.title ?? "Video");
@@ -906,277 +881,129 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   }, [cancelMessage, voice, goIdle]);
 
   const activeClip = getVideoClip(state, currentTone, currentScene);
-  const HEAD_SIZE = 200;
+
+  const showFollowUps =
+    isActive &&
+    state === "idle" &&
+    !isLoading &&
+    messages.length > 0;
+
+  // Compute suggestion chips based on conversation depth
+  const currentSuggestions = useMemo(() => {
+    const POOLS = [
+      ["Tell me about Sub Seven", "What projects are you working on?", "How did you get into design?", "What's your design philosophy?"],
+      ["Tell me about United Masters", "What was Transient Labs like?", "How do you approach product thinking?", "What's your creative process?"],
+      ["What tools do you use?", "How does music influence your design?", "What's a project you're most proud of?", "Tell me about working remotely"],
+    ];
+    const poolIndex = Math.min(Math.floor(messages.length / 4), POOLS.length - 1);
+    const pool = POOLS[poolIndex];
+    return [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
+  }, [messages.length]);
 
   return (
-    <div
-      style={{
-        display: "flex",
-        height: "100vh",
-        width: "100vw",
-        background: "#080808",
-        overflow: "hidden",
-      }}
-    >
-      {/* ─── LEFT PANEL ─────────────────────────────────── */}
-      <div
-        style={{
-          flex: 1,
-          borderRight: "0.5px solid rgba(255,255,255,0.07)",
-          overflow: "hidden",
-          position: "relative",
-        }}
-      >
-        <LeftPanel
-          panelState={panelState}
-          activeProject={activeProject}
-          tealFlash={tealFlash}
-          onPanelSwitch={switchPanel}
-          onOpenCaseStudy={openCaseStudy}
-        />
-      </div>
-
-      {/* ─── RIGHT PANEL ────────────────────────────────── */}
-      <div
-        style={{
-          width: "50%",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          position: "relative",
-        }}
-      >
-        {/* Avatar + transcript area */}
-        <div
-          style={{
-            flex: 1,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "flex-start",
-            paddingTop: "6vh",
-            width: "100%",
-            overflow: "hidden",
-          }}
-        >
-          <VideoHead activeClip={activeClip} size={HEAD_SIZE} playbackRate={currentPlaybackRate}>
+    <div className="fixed inset-0 flex items-center justify-center overflow-hidden" style={{ background: "var(--bg)" }}>
+      {!isActive ? (
+        /* Pre-chat: vertically + horizontally centered unit */
+        <div className="flex flex-col items-center animate-fade-in">
+          <VideoHead activeClip={activeClip} size={480} playbackRate={currentPlaybackRate}>
             <AudioReactiveOverlay
               analysis={analysis}
               isPlaying={isPlaying}
               chatState={state}
-              size={HEAD_SIZE}
+              size={480}
             />
           </VideoHead>
-
-          {/* Speaking dots */}
-          <SpeakingDots active={dotsActive} />
-
-          {/* Panel transcript — hi/tl lines */}
-          <div
-            style={{
-              padding: "12px 24px",
-              textAlign: "center",
-              maxWidth: 380,
-            }}
-          >
-            <p style={{ fontSize: 12, lineHeight: 1.6, color: "rgba(255,255,255,0.72)" }}>
-              <span style={{ color: "#ffffff", fontWeight: 500 }}>{transcript.hi}</span>{" "}
-              <span style={{ color: "#2ecfa8" }}>{transcript.tl}</span>
-            </p>
-          </div>
-
-          {/* Conversation messages (shown once conversation starts) */}
-          {captionMessages.length > 0 && (
-            <div
-              style={{
-                width: "100%",
-                maxWidth: 420,
-                flex: 1,
-                overflow: "hidden",
-                padding: "0 16px",
-              }}
-            >
-              <TranscriptArea
-                messages={captionMessages}
-                isThinking={state === "thinking" || isLoading}
-                isListening={
-                  voiceMode &&
-                  !(voice?.isMuted) &&
-                  state === "idle" &&
-                  !greetingActiveRef.current
-                }
-                audioDuration={currentAudioDuration}
-                onOpenCaseStudy={(slug) => {
-                  const pid = SLUG_TO_PROJECT_ID[slug];
-                  if (pid) switchPanel("detail", pid);
-                  else if (CASE_STUDY_TITLES[slug])
-                    openCaseStudy(slug, CASE_STUDY_TITLES[slug]);
-                }}
-                onOpenYouTube={handleOpenYouTube}
-              />
+          <div className="mt-6 flex flex-col items-center gap-4">
+            <RotatingSubtitle />
+            <div className="relative z-10 flex items-center gap-3 mt-2">
+              <button
+                onClick={handleStartChat}
+                className="flex items-center gap-3 px-7 py-3.5 rounded-full animate-start-button-in start-btn"
+              >
+                <MicIcon className="w-4.5 h-4.5" />
+                <span className="text-xs font-mono font-medium tracking-wide" style={{ color: "var(--text-secondary)" }}>
+                  Chat with ClintOS™
+                </span>
+              </button>
+              <button
+                onClick={() => setShowMemoryGraph((v) => !v)}
+                className={`w-11 h-11 rounded-full flex items-center justify-center icon-btn${showMemoryGraph ? " active" : ""}`}
+                title="Memory Graph"
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="6" cy="6" r="3" />
+                  <circle cx="18" cy="6" r="3" />
+                  <circle cx="6" cy="18" r="3" />
+                  <circle cx="18" cy="18" r="3" />
+                  <line x1="8.5" y1="7.5" x2="15.5" y2="16.5" />
+                  <line x1="15.5" y1="7.5" x2="8.5" y2="16.5" />
+                </svg>
+              </button>
+              <VoiceCommandsInfo />
             </div>
-          )}
+          </div>
         </div>
-
-        {/* ─── Persistent chat bar ────────────────────── */}
-        <div
-          style={{
-            width: "100%",
-            borderTop: "0.5px solid rgba(255,255,255,0.07)",
-            padding: "14px 20px 20px",
-            flexShrink: 0,
-          }}
-        >
-          {/* Label row */}
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: 12,
-            }}
-          >
-            <span
-              style={{
-                fontSize: 9,
-                letterSpacing: "0.1em",
-                textTransform: "uppercase",
-                color: "rgba(255,255,255,0.42)",
-                fontFamily: "monospace",
-              }}
-            >
-              CLINT_OS
-            </span>
-            <span
-              style={{
-                fontSize: 10,
-                color: "#2ecfa8",
-                display: "flex",
-                alignItems: "center",
-                gap: 5,
-              }}
-            >
-              <span
-                style={{
-                  width: 6,
-                  height: 6,
-                  borderRadius: "50%",
-                  background: "#2ecfa8",
-                  display: "inline-block",
-                }}
+      ) : (
+        /* Active: hero at natural size, transcript pinned to bottom 160px, composer below */
+        <div className="flex flex-col items-center w-full">
+          {/* Hero section — VideoHead at natural size */}
+          <div className="relative w-full flex justify-center overflow-hidden" style={{ height: 480 }}>
+            <VideoHead activeClip={activeClip} size={480} playbackRate={currentPlaybackRate}>
+              <AudioReactiveOverlay
+                analysis={analysis}
+                isPlaying={isPlaying}
+                chatState={state}
+                size={480}
               />
-              Online
-            </span>
+            </VideoHead>
           </div>
 
-          {/* EVI voice controls — visible when EVI is active */}
-          {isActive && voiceMode && (
-            <div
-              style={{
-                display: "flex",
-                gap: 8,
-                marginBottom: 10,
-                justifyContent: "center",
-              }}
-            >
-              <button
-                onClick={
-                  voice?.isMuted ? handleUnmuteEVIMic : handleMuteEVIMic
-                }
-                className="icon-btn"
-                style={{ padding: "5px 12px", fontSize: 10 }}
-              >
-                {voice?.isMuted ? "Unmute mic" : "Mute mic"}
-              </button>
-              <button
-                onClick={handleEndChat}
-                className="icon-btn"
-                style={{ padding: "5px 12px", fontSize: 10, color: "#ff5a5f" }}
-              >
-                End call
-              </button>
-            </div>
-          )}
-
-          {/* Input row */}
-          <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
-            {/* Mic button — starts EVI on first press */}
-            <button
-              onClick={() => {
-                if (!isActive) handleStartChat();
-              }}
-              className={`icon-btn${isActive && voiceMode ? " active" : ""}`}
-              style={{
-                flexShrink: 0,
-                width: 36,
-                height: 36,
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-              title={isActive && voiceMode ? "Voice active" : "Start voice chat"}
-            >
-              <MicIcon className="w-4 h-4" />
-            </button>
-
-            {/* Text input form */}
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                const input = (
-                  e.currentTarget.elements.namedItem("msg") as HTMLInputElement
-                );
-                const text = input.value.trim();
-                if (!text) return;
-                if (!isActive) setIsActive(true);
-                handleSendText(text);
-                input.value = "";
-              }}
-              style={{ flex: 1, display: "flex", gap: 8 }}
-            >
-              <input
-                name="msg"
-                placeholder="Ask me anything…"
-                disabled={isLoading || state === "speaking"}
-                maxLength={500}
-                style={{
-                  flex: 1,
-                  background: "rgba(255,255,255,0.04)",
-                  border: "0.5px solid rgba(255,255,255,0.10)",
-                  borderRadius: 6,
-                  padding: "8px 12px",
-                  fontSize: 12,
-                  color: "#ffffff",
-                  outline: "none",
-                }}
-              />
-              <button
-                type="submit"
-                className="icon-btn"
-                disabled={isLoading || state === "speaking"}
-                style={{
-                  flexShrink: 0,
-                  width: 36,
-                  height: 36,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                →
-              </button>
-            </form>
+          {/* Transcript + composer anchored together */}
+          <div className="w-full max-w-[500px] flex flex-col">
+            {showCaptions && (
+              <div className="w-full" style={{ height: 160 }}>
+                <TranscriptArea
+                  messages={captionMessages}
+                  isThinking={state === "thinking" || isLoading}
+                  isListening={voiceMode && !(voice?.isMuted) && state === "idle" && !greetingActiveRef.current}
+                  audioDuration={currentAudioDuration}
+                  onOpenCaseStudy={openCaseStudy}
+                  onOpenYouTube={handleOpenYouTube}
+                  suggestions={showFollowUps ? currentSuggestions : undefined}
+                  onSelectSuggestion={handleSendText}
+                />
+              </div>
+            )}
+            <Captions
+              isThinking={state === "thinking" || isLoading}
+              onStop={handleStop}
+              onClose={handleEndChat}
+              onSelectSuggestion={handleSendText}
+              voiceMode={voiceMode}
+              onUnmuteEVIMic={handleUnmuteEVIMic}
+              onMuteEVIMic={handleMuteEVIMic}
+              micFftData={micFftData}
+              isAudioPlaying={state === "speaking" || isPlaying}
+              onToggleMemoryGraph={() => setShowMemoryGraph((v) => !v)}
+              memoryGraphOpen={showMemoryGraph}
+              suggestions={showFollowUps ? currentSuggestions : undefined}
+            />
           </div>
-
-          {/* Suggestion chips */}
-          <SuggestionChips
-            onSelect={handleSendText}
-            onPanelSwitch={switchPanel}
-          />
         </div>
-      </div>
+      )}
 
-      {/* ─── Floating windows ───────────────────────────── */}
+      {/* ChatPanel — draggable fallback */}
+      <ChatPanel
+        messages={messages}
+        isLoading={isLoading}
+        isOpen={panelOpen}
+        onClose={() => setPanelOpen(false)}
+        onSendText={handleSendText}
+        disabled={isLoading || state === "speaking"}
+        onOpenCaseStudy={openCaseStudy}
+      />
+
+      {/* Case study floating windows */}
       {openCaseStudies.map((cs, i) => (
         <CaseStudyWindow
           key={cs.id}
@@ -1186,6 +1013,8 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
           onClose={() => closeCaseStudy(cs.id)}
         />
       ))}
+
+      {/* YouTube video floating windows */}
       {openYouTubeVideos.map((v, i) => (
         <YouTubeWindow
           key={v.id}
@@ -1195,6 +1024,8 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
           onClose={() => closeYouTubeVideo(v.id)}
         />
       ))}
+
+      {/* Memory Graph floating window */}
       {showMemoryGraph && (
         <MemoryGraphWindow
           index={openCaseStudies.length + openYouTubeVideos.length}
@@ -1209,44 +1040,18 @@ export function VoiceChat({ voice, accessToken }: VoiceChatProps) {
   );
 }
 
-/** Three animated dots that pulse on panel switches */
-function SpeakingDots({ active }: { active: boolean }) {
-  return (
-    <div
-      style={{
-        display: "flex",
-        gap: 4,
-        alignItems: "center",
-        height: 16,
-        margin: "10px 0 6px",
-      }}
-    >
-      {[0, 1, 2].map((i) => (
-        <motion.div
-          key={i}
-          style={{
-            width: 3,
-            borderRadius: 2,
-            background: "#2ecfa8",
-          }}
-          animate={active ? "pulse" : "idle"}
-          variants={{
-            idle: { height: 3, opacity: 0.3 },
-            pulse: {
-              height: [3, 11, 3],
-              opacity: [0.3, 1, 0.3],
-              transition: {
-                duration: 0.7,
-                delay: i * 0.15,
-                ease: "easeInOut",
-              },
-            },
-          }}
-        />
-      ))}
-    </div>
-  );
-}
+const IDLE_TOPICS = [
+  {
+    label: "Music & Touring",
+    prompt: "Tell me about your time touring with Sub Seven",
+  },
+  { label: "Design Process", prompt: "What's your design process like?" },
+  { label: "Projects", prompt: "Tell me about a project you're proud of" },
+  {
+    label: "Philosophy",
+    prompt: "What's your philosophy on design and technology?",
+  },
+];
 
 function MicIcon({ className }: { className?: string }) {
   return (
